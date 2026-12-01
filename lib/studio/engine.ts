@@ -426,7 +426,6 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       emitter({ type: 'node_started', nodeId: current.id, nodeTitle: current.title })
 
       const nodeStarted = Date.now()
-      let nextId: string | undefined
 
       if (current.kind === 'input') {
         context.input = input.slice(0, 20_000)
@@ -510,7 +509,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       }
 
       const outgoing = workflow.edges.filter((edge) => edge.from === current?.id)
-      nextId = outgoing[0]?.to
+      const nextId = outgoing[0]?.to
       if (!nextId) break
       const nextNode = nodeMap.get(nextId)
       if (!nextNode) break
