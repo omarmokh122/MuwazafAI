@@ -41,32 +41,47 @@ export default function StudioRunsPage() {
   const [loadingRun, setLoadingRun] = useState(false)
   const [error, setError] = useState('')
 
-  const refresh = async (preferredId?: string) => {
+  const refresh = async () => {
     try {
       setError('')
       const next = await loadRuns()
       setRuns(next)
-      const target = preferredId ?? selectedId ?? next[0]?.id ?? null
+      const target =
+        selectedId && next.some((item) => item.id === selectedId) ? selectedId : next[0]?.id ?? null
+      if (target !== selectedId) {
+        setRun(null)
+        setLoadingRun(Boolean(target))
+      }
       setSelectedId(target)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load run history.')
-    } finally {
-      setLoading(false)
     }
   }
 
   useEffect(() => {
-    refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false
+    loadRuns()
+      .then((next) => {
+        if (cancelled) return
+        const target = next[0]?.id ?? null
+        setRuns(next)
+        setLoadingRun(Boolean(target))
+        setSelectedId(target)
+        setLoading(false)
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setError(caught instanceof Error ? caught.message : 'Could not load run history.')
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
-    if (!selectedId) {
-      setRun(null)
-      return
-    }
+    if (!selectedId) return
     let cancelled = false
-    setLoadingRun(true)
     loadRun(selectedId)
       .then((detail) => {
         if (!cancelled) setRun(detail)
@@ -127,7 +142,12 @@ export default function StudioRunsPage() {
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedId(item.id)}
+                    onClick={() => {
+                      if (item.id === selectedId) return
+                      setRun(null)
+                      setLoadingRun(true)
+                      setSelectedId(item.id)
+                    }}
                     className={cn(
                       'w-full rounded-[8px] border px-3 py-2.5 text-left transition-colors',
                       item.id === selectedId
