@@ -2,92 +2,205 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, FileSearch, Target, PlayCircle, Briefcase, Scale, FolderOpen, LogOut, ListTodo, LineChart, Workflow, X } from 'lucide-react'
+import {
+  Briefcase,
+  FileSearch,
+  FolderOpen,
+  LayoutDashboard,
+  LineChart,
+  ListTodo,
+  LogOut,
+  PlayCircle,
+  Scale,
+  Target,
+  UserRound,
+  Workflow,
+  X,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/ui/logo'
 import { signOutEverywhere } from '@/lib/client/auth'
+import { useI18n } from '@/components/providers/language-provider'
+import type { Dictionary } from '@/lib/i18n/dictionary'
 
-const navItems = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Job Tracker', href: '/tracker', icon: ListTodo },
-  { name: 'CV Matcher', href: '/scout', icon: FileSearch },
-  { name: 'Interview Prep', href: '/interview-prep', icon: Target },
-  { name: 'Role Skillsets', href: '/skillsets', icon: PlayCircle },
-  { name: 'Cover Letters', href: '/application', icon: Briefcase },
-  { name: 'Labor Rights', href: '/rights', icon: Scale },
-  { name: 'Salary Benchmark', href: '/benchmark', icon: LineChart },
-  { name: 'Resources', href: '/resources', icon: FolderOpen },
-  { name: 'Agent Studio', href: '/studio', icon: Workflow },
+type NavLabelKey = keyof Pick<
+  Dictionary['nav'],
+  | 'dashboard'
+  | 'studio'
+  | 'tracker'
+  | 'scout'
+  | 'skillsets'
+  | 'interviewPrep'
+  | 'application'
+  | 'resources'
+  | 'laborRights'
+  | 'benchmark'
+  | 'profile'
+>
+
+type GroupKey = keyof Dictionary['nav']['groups']
+
+type NavItem = {
+  key: NavLabelKey
+  href: string
+  icon: typeof LayoutDashboard
+  badge?: boolean
+}
+
+const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
+  {
+    key: 'workspace',
+    items: [
+      { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard },
+      { key: 'studio', href: '/studio', icon: Workflow, badge: true },
+    ],
+  },
+  {
+    key: 'search',
+    items: [
+      { key: 'tracker', href: '/tracker', icon: ListTodo },
+      { key: 'scout', href: '/scout', icon: FileSearch },
+      { key: 'skillsets', href: '/skillsets', icon: PlayCircle },
+    ],
+  },
+  {
+    key: 'prepare',
+    items: [
+      { key: 'interviewPrep', href: '/interview-prep', icon: Target },
+      { key: 'application', href: '/application', icon: Briefcase },
+      { key: 'resources', href: '/resources', icon: FolderOpen },
+    ],
+  },
+  {
+    key: 'rights',
+    items: [
+      { key: 'laborRights', href: '/rights', icon: Scale },
+      { key: 'benchmark', href: '/benchmark', icon: LineChart },
+    ],
+  },
 ]
 
-export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean, setIsOpen?: (v: boolean) => void }) {
+export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (v: boolean) => void }) {
   const pathname = usePathname()
+  const { t } = useI18n()
 
   const handleLogout = async () => {
     await signOutEverywhere()
   }
 
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
+
   return (
     <>
-      {/* Mobile Backdrop */}
       {isOpen && setIsOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm md:hidden" 
+        <div
+          className="fixed inset-0 z-40 bg-black/25 backdrop-blur-sm md:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
 
-      <div className={cn(
-        "fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-col bg-el-white text-el-black shadow-[rgba(0,0,0,0.06)_1px_0px_0px_0px] transition-transform duration-300 ease-in-out md:static md:translate-x-0",
-        isOpen ? "translate-x-0" : "-translate-x-full"
-      )}>
-        <div className="flex h-16 items-center justify-between px-6 shadow-[rgba(0,0,0,0.06)_0px_1px_0px_0px]">
-          <Link href="/dashboard" className="flex items-center gap-3">
-            <div className="h-8 w-8 flex items-center justify-center shadow-el-inset-edge">
+      <div
+        className={cn(
+          'fixed inset-y-0 start-0 z-50 flex h-screen w-64 flex-col bg-el-white text-el-black shadow-[rgba(0,0,0,0.06)_1px_0px_0px_0px] transition-transform duration-300 ease-in-out md:static md:translate-x-0',
+          isOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'
+        )}
+      >
+        <div className="flex h-16 items-center justify-between px-5 shadow-[rgba(0,0,0,0.06)_0px_1px_0px_0px]">
+          <Link href="/dashboard" className="flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-el-black/25">
+            <div className="flex h-8 w-8 items-center justify-center shadow-el-inset-edge">
               <Logo />
             </div>
             <span className="text-[17px] font-medium tracking-tight text-el-black">Muwaazaf</span>
           </Link>
           {setIsOpen && (
-            <Button variant="ghost" size="icon" className="md:hidden -mr-2" onClick={() => setIsOpen(false)}>
+            <Button variant="ghost" size="icon" className="md:hidden -me-2" onClick={() => setIsOpen(false)} aria-label="Close menu">
               <X className="h-5 w-5 text-el-dark-gray" />
             </Button>
           )}
         </div>
 
-      <nav aria-label="Primary" className="flex-1 space-y-1 px-4 py-6 overflow-y-auto scrollbar-thin">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              onClick={() => setIsOpen && setIsOpen(false)}
-              className={cn(
-                "group flex items-center gap-3 rounded-[6px] px-3 py-2 text-[14px] font-medium transition-colors",
-                isActive 
-                  ? "bg-el-near-white text-el-black shadow-el-inset-edge" 
-                  : "text-el-dark-gray hover:bg-el-near-white/50 hover:text-el-black"
-              )}
-            >
-              <item.icon className={cn("h-[18px] w-[18px] flex-shrink-0", isActive ? "text-el-black" : "text-el-warm-gray group-hover:text-el-black")} />
-              {item.name}
-            </Link>
-          )
-        })}
-      </nav>
+        <nav aria-label="Primary" className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-2 pt-4">
+          {NAV_GROUPS.map((group, groupIndex) => (
+            <div key={group.key} className={cn(groupIndex > 0 && 'mt-5')}>
+              <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-el-warm-gray/80">
+                {t.nav.groups[group.key]}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isActive(item.href)
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setIsOpen && setIsOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'group flex items-center gap-3 rounded-[8px] px-3 py-2 text-[13.5px] font-medium transition-colors',
+                        active
+                          ? 'bg-el-black text-white shadow-el-card'
+                          : 'text-el-dark-gray hover:bg-el-near-white hover:text-el-black'
+                      )}
+                    >
+                      <item.icon
+                        className={cn(
+                          'h-[18px] w-[18px] flex-shrink-0',
+                          active ? 'text-white' : 'text-el-warm-gray group-hover:text-el-black'
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{t.nav[item.key]}</span>
+                      {item.badge && (
+                        <span
+                          className={cn(
+                            'rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide',
+                            active ? 'bg-white/15 text-white' : 'bg-[#e9f6ef] text-[#1d6b45]'
+                          )}
+                        >
+                          {t.nav.newBadge}
+                        </span>
+                      )}
+                    </Link>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
 
-      <div className="shadow-[rgba(0,0,0,0.06)_0px_-1px_0px_0px] p-4">
-        <Button 
-          variant="ghost" 
-          className="w-full justify-start text-el-dark-gray hover:text-el-black hover:bg-el-near-white rounded-[6px] text-[14px] font-medium"
-          onClick={handleLogout}
-        >
-          <LogOut className="mr-3 h-[18px] w-[18px]" />
-          Sign out
-        </Button>
-      </div>
+        <div className="space-y-0.5 px-3 pb-2">
+          <Link
+            href="/profile"
+            onClick={() => setIsOpen && setIsOpen(false)}
+            aria-current={pathname === '/profile' ? 'page' : undefined}
+            className={cn(
+              'group flex items-center gap-3 rounded-[8px] px-3 py-2 text-[13.5px] font-medium transition-colors',
+              pathname === '/profile'
+                ? 'bg-el-black text-white shadow-el-card'
+                : 'text-el-dark-gray hover:bg-el-near-white hover:text-el-black'
+            )}
+          >
+            <UserRound
+              className={cn(
+                'h-[18px] w-[18px] flex-shrink-0',
+                pathname === '/profile' ? 'text-white' : 'text-el-warm-gray group-hover:text-el-black'
+              )}
+              aria-hidden="true"
+            />
+            {t.nav.profile}
+          </Link>
+        </div>
+
+        <div className="p-3 shadow-[rgba(0,0,0,0.06)_0px_-1px_0px_0px]">
+          <Button
+            variant="ghost"
+            className="w-full justify-start rounded-[8px] text-[13.5px] font-medium text-el-dark-gray hover:bg-el-near-white hover:text-el-black"
+            onClick={handleLogout}
+          >
+            <LogOut className="me-3 h-[18px] w-[18px]" aria-hidden="true" />
+            {t.nav.signOut}
+          </Button>
+        </div>
       </div>
     </>
   )

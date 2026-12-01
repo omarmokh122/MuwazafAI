@@ -1,40 +1,59 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Bell, Search, LogOut, Menu } from 'lucide-react'
+import { Bell, Languages, LogOut, Menu, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuLabel, 
-  DropdownMenuSeparator, 
-  DropdownMenuTrigger 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useRouter } from 'next/navigation'
 import { useUserProfile } from '@/lib/store/user-profile'
 import { signOutEverywhere } from '@/lib/client/auth'
+import { useI18n } from '@/components/providers/language-provider'
+import { dictionaries, type Dictionary } from '@/lib/i18n/dictionary'
 
-const DESTINATIONS = [
-  { name: 'Dashboard', href: '/dashboard' },
-  { name: 'Job Tracker', href: '/tracker' },
-  { name: 'CV Matcher', href: '/scout' },
-  { name: 'Interview Prep', href: '/interview-prep' },
-  { name: 'Role Skillsets', href: '/skillsets' },
-  { name: 'Cover Letters', href: '/application' },
-  { name: 'Labor Rights', href: '/rights' },
-  { name: 'Salary Benchmark', href: '/benchmark' },
-  { name: 'Resources', href: '/resources' },
-  { name: 'Agent Studio', href: '/studio' },
-  { name: 'Profile', href: '/profile' },
+type DestinationKey = keyof Pick<
+  Dictionary['nav'],
+  | 'dashboard'
+  | 'studio'
+  | 'tracker'
+  | 'scout'
+  | 'skillsets'
+  | 'interviewPrep'
+  | 'application'
+  | 'resources'
+  | 'laborRights'
+  | 'benchmark'
+  | 'profile'
+>
+
+const DESTINATIONS: Array<{ key: DestinationKey; href: string }> = [
+  { key: 'dashboard', href: '/dashboard' },
+  { key: 'tracker', href: '/tracker' },
+  { key: 'scout', href: '/scout' },
+  { key: 'interviewPrep', href: '/interview-prep' },
+  { key: 'skillsets', href: '/skillsets' },
+  { key: 'application', href: '/application' },
+  { key: 'laborRights', href: '/rights' },
+  { key: 'benchmark', href: '/benchmark' },
+  { key: 'resources', href: '/resources' },
+  { key: 'studio', href: '/studio' },
+  { key: 'profile', href: '/profile' },
 ]
 
 export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   const router = useRouter()
   const { fullName, email, initials } = useUserProfile()
+  const { t, lang, toggle } = useI18n()
   const [query, setQuery] = useState('')
+  const [searchHint, setSearchHint] = useState('')
 
   const displayName = fullName || 'Guest User'
   const displayEmail = email || 'demo@muwaazaf.com'
@@ -48,45 +67,76 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
     event.preventDefault()
     const needle = query.trim().toLowerCase()
     if (!needle) return
-    const match = DESTINATIONS.find((item) => item.name.toLowerCase().includes(needle))
+    const match = DESTINATIONS.find((item) => {
+      const labels = [dictionaries.en.nav[item.key], dictionaries.ar.nav[item.key]]
+      return labels.some((label) => label.toLowerCase().includes(needle))
+    })
     if (match) {
       router.push(match.href)
       setQuery('')
+      setSearchHint('')
+    } else {
+      setSearchHint(t.header.noResults)
     }
   }
 
   return (
-    <header className="h-16 shadow-[rgba(0,0,0,0.06)_0px_1px_0px_0px] bg-el-white flex items-center justify-between px-6 sticky top-0 z-10">
-      <div className="flex items-center gap-4 flex-1 max-w-md">
+    <header
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className="sticky top-0 z-10 flex h-16 items-center justify-between bg-el-white px-4 shadow-[rgba(0,0,0,0.06)_0px_1px_0px_0px] md:px-6"
+    >
+      <div className="flex max-w-md flex-1 items-center gap-3">
         {onMenuClick && (
-          <Button variant="ghost" size="icon" className="md:hidden -ml-2" onClick={onMenuClick}>
-            <Menu className="h-6 w-6 text-el-black" />
+          <Button variant="ghost" size="icon" className="md:hidden -ms-2" onClick={onMenuClick} aria-label={t.header.openMenu}>
+            <Menu className="h-5 w-5 text-el-black" />
           </Button>
         )}
         <form onSubmit={handleSearch} role="search" className="relative flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <Input 
-            type="search" 
-            aria-label="Jump to a tool"
-            placeholder="Jump to a tool (e.g. tracker, rights)…" 
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="w-full bg-el-white text-[15px] text-el-black pl-9 border-none shadow-el-inset-dark rounded-[12px] focus-visible:ring-1 focus-visible:ring-blue-300"
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
           />
+          <Input
+            type="search"
+            aria-label={t.header.searchLabel}
+            placeholder={t.header.searchPlaceholder}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              if (searchHint) setSearchHint('')
+            }}
+            className="h-10 w-full rounded-[12px] border-none bg-el-white ps-9 pe-3 text-[14px] text-el-black shadow-el-inset-dark focus-visible:ring-1 focus-visible:ring-el-black/25"
+          />
+          {searchHint && (
+            <p className="absolute start-3 top-[42px] rounded-md bg-el-white px-2 py-1 text-[11px] text-el-warm-gray shadow-el-outline-ring">
+              {searchHint}
+            </p>
+          )}
         </form>
       </div>
-      
-      <div className="flex items-center gap-4 ml-4">
-        <Button variant="ghost" size="icon" className="text-muted-foreground relative">
+
+      <div className="ms-3 flex items-center gap-1.5 md:gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={toggle}
+          aria-label={t.header.language}
+          className="h-9 gap-1.5 rounded-full px-3 text-[12px] font-medium text-el-dark-gray hover:bg-el-near-white hover:text-el-black"
+        >
+          <Languages className="h-4 w-4" aria-hidden="true" />
+          <span>{t.header.languageShort}</span>
+        </Button>
+
+        <Button variant="ghost" size="icon" className="relative rounded-full text-muted-foreground hover:bg-el-near-white" aria-label={t.header.notifications}>
           <Bell className="h-5 w-5" />
-          <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-destructive border-2 border-white"></span>
+          <span className="absolute end-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-destructive" />
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0">
               <Avatar className="h-9 w-9">
-                <AvatarFallback className="bg-slate-900 text-white text-sm font-semibold">
+                <AvatarFallback className="bg-slate-900 text-sm font-semibold text-white">
                   {avatarInitial}
                 </AvatarFallback>
               </Avatar>
@@ -96,19 +146,17 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
                 <p className="text-sm font-medium leading-none">{displayName}</p>
-                <p className="text-xs leading-none text-muted-foreground">
-                  {displayEmail}
-                </p>
+                <p className="text-xs leading-none text-muted-foreground">{displayEmail}</p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => router.push('/profile')} className="cursor-pointer">
-              Profile Settings
+              {t.header.profileSettings}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive cursor-pointer" onClick={handleLogout}>
-              <LogOut className="mr-2 h-4 w-4" />
-              Log out
+            <DropdownMenuItem className="cursor-pointer text-destructive" onClick={handleLogout}>
+              <LogOut className="me-2 h-4 w-4" />
+              {t.header.logout}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
