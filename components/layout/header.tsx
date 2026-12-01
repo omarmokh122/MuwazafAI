@@ -27,6 +27,7 @@ const DESTINATIONS = [
   { name: 'Labor Rights', href: '/rights' },
   { name: 'Salary Benchmark', href: '/benchmark' },
   { name: 'Resources', href: '/resources' },
+  { name: 'Agent Studio', href: '/studio' },
   { name: 'Profile', href: '/profile' },
 ]
 

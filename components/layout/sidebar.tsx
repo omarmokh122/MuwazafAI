@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, FileSearch, Target, PlayCircle, Briefcase, Scale, FolderOpen, LogOut, ListTodo, LineChart, X } from 'lucide-react'
+import { LayoutDashboard, FileSearch, Target, PlayCircle, Briefcase, Scale, FolderOpen, LogOut, ListTodo, LineChart, Workflow, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/ui/logo'
@@ -18,6 +18,7 @@ const navItems = [
   { name: 'Labor Rights', href: '/rights', icon: Scale },
   { name: 'Salary Benchmark', href: '/benchmark', icon: LineChart },
   { name: 'Resources', href: '/resources', icon: FolderOpen },
+  { name: 'Agent Studio', href: '/studio', icon: Workflow },
 ]
 
 export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean, setIsOpen?: (v: boolean) => void }) {
@@ -57,7 +58,7 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean, setIsOpen?: (
 
       <nav aria-label="Primary" className="flex-1 space-y-1 px-4 py-6 overflow-y-auto scrollbar-thin">
         {navItems.map((item) => {
-          const isActive = pathname === item.href
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
           return (
             <Link
               key={item.name}
