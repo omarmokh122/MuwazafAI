@@ -85,7 +85,15 @@ export default function StudioPage() {
     if (saveTimer.current) clearTimeout(saveTimer.current)
     setSaveState('saving')
     saveTimer.current = setTimeout(() => {
-      saveWorkflows(workflows)
+      const payload = workflows.map((workflow) => ({
+        ...workflow,
+        name: workflow.name.trim() || 'Untitled workflow',
+        nodes: workflow.nodes.map((node) => ({
+          ...node,
+          title: node.title.trim() || 'Untitled node',
+        })),
+      }))
+      saveWorkflows(payload)
         .then(() => setSaveState('saved'))
         .catch(() => setSaveState('error'))
     }, 700)
