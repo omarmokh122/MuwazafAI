@@ -85,7 +85,7 @@ function toGeminiDeclaration(tool: StudioTool): FunctionDeclaration {
   return {
     name: tool.id,
     description: tool.description,
-    parameters: toGeminiSchema(tool.parameters) as FunctionDeclaration['parameters'],
+    parameters: toGeminiSchema(tool.parameters) as unknown as FunctionDeclaration['parameters'],
   }
 }
 
