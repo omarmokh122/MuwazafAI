@@ -15,6 +15,7 @@ import {
   GraduationCap,
   LineChart,
   ListTodo,
+  Mic,
   PlayCircle,
   Scale,
   Sparkles,
@@ -36,6 +37,7 @@ import { Button } from '@/components/ui/button'
 import { useUserProfile } from '@/lib/store/user-profile'
 import { useInterviewStore } from '@/lib/store/interview-store'
 import { useI18n } from '@/components/providers/language-provider'
+import { useAdminStatus } from '@/components/providers/admin-status'
 import { interpolate, statusLabel, type Dictionary, type StatusKey } from '@/lib/i18n/dictionary'
 
 type JobStatus = StatusKey
@@ -66,6 +68,7 @@ const TOOLS: Array<{
   href: string
   icon: typeof ListTodo
 }> = [
+  { titleKey: 'toolAvatar', descKey: 'toolAvatarDesc', href: '/interview-avatar', icon: Mic },
   { titleKey: 'toolTracker', descKey: 'toolTrackerDesc', href: '/tracker', icon: ListTodo },
   { titleKey: 'toolScout', descKey: 'toolScoutDesc', href: '/scout', icon: FileSearch },
   { titleKey: 'toolSkillsets', descKey: 'toolSkillsetsDesc', href: '/skillsets', icon: PlayCircle },
@@ -116,6 +119,7 @@ export default function DashboardHome() {
   const { fullName, targetRole, field, cvText } = useUserProfile()
   const { matching, gaps } = useInterviewStore()
   const { t, lang } = useI18n()
+  const { isAdmin } = useAdminStatus()
   const reduceMotion = useReducedMotion()
   const isLoaded = useSyncExternalStore(
     subscribeToNothing,
@@ -233,6 +237,26 @@ export default function DashboardHome() {
     },
   ]
 
+  const featured = isAdmin
+    ? {
+        title: t.home.studioTitle,
+        description: t.home.studioDesc,
+        chips: t.home.studioChips,
+        cta: t.home.studioCta,
+        href: '/studio',
+        icon: Workflow,
+      }
+    : {
+        title: t.home.avatarTitle,
+        description: t.home.avatarDesc,
+        chips: t.home.avatarChips,
+        cta: t.home.avatarCta,
+        href: '/interview-avatar',
+        icon: Mic,
+      }
+
+  const FeaturedIcon = featured.icon
+
   return (
     <div className="space-y-6 pb-12">
       {/* Hero */}
@@ -275,9 +299,13 @@ export default function DashboardHome() {
                 variant="outline"
                 className="h-11 rounded-xl border-white/20 bg-white/[0.04] px-5 text-[13px] font-medium text-white shadow-none hover:bg-white/10 hover:text-white"
               >
-                <Link href="/studio">
-                  <Workflow className="me-2 h-4 w-4" aria-hidden="true" />
-                  {t.home.openStudio}
+                <Link href={isAdmin ? '/studio' : '/interview-avatar'}>
+                  {isAdmin ? (
+                    <Workflow className="me-2 h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Mic className="me-2 h-4 w-4" aria-hidden="true" />
+                  )}
+                  {isAdmin ? t.home.openStudio : t.home.openAvatar}
                 </Link>
               </Button>
             </div>
@@ -314,7 +342,7 @@ export default function DashboardHome() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </span>
-              {t.home.studioTitle}
+              {isAdmin ? t.home.studioTitle : t.nav.interviewAvatar}
             </motion.div>
           </div>
         </div>
@@ -372,16 +400,16 @@ export default function DashboardHome() {
               <div className="max-w-xl">
                 <div className="flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10">
-                    <Workflow className="h-4 w-4" aria-hidden="true" />
+                    <FeaturedIcon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <h3 className="text-[16px] font-semibold text-white">{t.home.studioTitle}</h3>
+                  <h3 className="text-[16px] font-semibold text-white">{featured.title}</h3>
                   <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-300">
                     {t.nav.newBadge}
                   </span>
                 </div>
-                <p className="mt-2 text-[13px] leading-relaxed text-white/60">{t.home.studioDesc}</p>
+                <p className="mt-2 text-[13px] leading-relaxed text-white/60">{featured.description}</p>
                 <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.14em] text-white/35">
-                  {t.home.studioChips}
+                  {featured.chips}
                 </p>
               </div>
               <div className="flex items-center gap-5">
@@ -397,8 +425,8 @@ export default function DashboardHome() {
                   asChild
                   className="h-10 rounded-xl bg-white px-4 text-[12.5px] font-semibold text-el-black shadow-none hover:bg-white/90"
                 >
-                  <Link href="/studio">
-                    {t.home.studioCta}
+                  <Link href={featured.href}>
+                    {featured.cta}
                     <ArrowRight className="ms-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                   </Link>
                 </Button>

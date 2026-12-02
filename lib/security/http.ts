@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { IS_PROD, LEGACY_DEMO_COOKIE } from './constants'
+import { DEMO_COOKIE, IS_PROD, LEGACY_DEMO_COOKIE } from './constants'
 
 export const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
@@ -47,7 +47,7 @@ export function applySecurityHeaders<T extends Response>(
   headers.set('X-Permitted-Cross-Domain-Policies', 'none')
   headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()'
+    'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), browsing-topics=()'
   )
   headers.set('Cross-Origin-Opener-Policy', 'same-origin')
   headers.set('Cross-Origin-Resource-Policy', 'same-origin')
@@ -60,13 +60,15 @@ export function applySecurityHeaders<T extends Response>(
   }
 
   if (response instanceof NextResponse) {
-    response.cookies.set(LEGACY_DEMO_COOKIE, '', {
-      path: '/',
-      maxAge: 0,
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: IS_PROD,
-    })
+    for (const name of [DEMO_COOKIE, LEGACY_DEMO_COOKIE]) {
+      response.cookies.set(name, '', {
+        path: '/',
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: IS_PROD,
+      })
+    }
   }
 
   return response

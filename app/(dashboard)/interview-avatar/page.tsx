@@ -1,0 +1,757 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import Image from 'next/image'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Loader2,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useI18n } from '@/components/providers/language-provider'
+import { useUserProfile } from '@/lib/store/user-profile'
+import type { AvatarEvaluation } from '@/lib/avatar/schemas'
+
+type Role = 'interviewer' | 'candidate'
+type Message = { role: Role; text: string }
+type Status = 'idle' | 'starting' | 'thinking' | 'speaking' | 'listening' | 'evaluating' | 'done'
+
+type AgentMeta = {
+  name: string
+  tagline: string
+  language: 'en' | 'ar'
+  voiceRate: number
+  maxTurns: number
+}
+
+type Alternative = { transcript: string }
+type RecognitionResult = { isFinal: boolean; 0: Alternative; length: number }
+type RecognitionResultList = { length: number; [index: number]: RecognitionResult }
+type RecognitionEvent = { resultIndex: number; results: RecognitionResultList }
+type RecognitionError = { error?: string }
+type SpeechRecognitionLike = {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onresult: ((event: RecognitionEvent) => void) | null
+  onerror: ((event: RecognitionError) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+  abort: () => void
+}
+type RecognitionCtor = new () => SpeechRecognitionLike
+
+function getRecognitionCtor(): RecognitionCtor | null {
+  if (typeof window === 'undefined') return null
+  const scoped = window as unknown as {
+    SpeechRecognition?: RecognitionCtor
+    webkitSpeechRecognition?: RecognitionCtor
+  }
+  return scoped.SpeechRecognition ?? scoped.webkitSpeechRecognition ?? null
+}
+
+const COPY = {
+  en: {
+    eyebrow: 'Live voice practice',
+    title: 'Interview with an avatar',
+    subtitle:
+      'A real conversation, spoken aloud. Answer naturally — your interviewer listens, follows up, and scores you at the end.',
+    roleLabel: 'Role you are targeting',
+    rolePlaceholder: 'e.g. Frontend Developer',
+    start: 'Start interview',
+    starting: 'Connecting…',
+    listening: 'Listening',
+    thinking: 'Thinking',
+    speaking: 'Speaking',
+    idle: 'Ready',
+    done: 'Complete',
+    yourAnswer: 'Your answer',
+    answerPlaceholder: 'Speak with the mic, or type your answer…',
+    send: 'Send answer',
+    finish: 'Finish & get score',
+    scoring: 'Scoring…',
+    restart: 'Start over',
+    micOn: 'Speak your answer',
+    micOff: 'Stop recording',
+    mute: 'Mute voice',
+    unmute: 'Unmute voice',
+    voiceNote:
+      'Voice input uses your browser speech engine. If it is unavailable, type your answer instead.',
+    micDenied: 'Microphone access was denied. Allow it in your browser, or type your answer.',
+    noVoice: 'Voice input is not supported in this browser. Type your answer instead.',
+    error: 'Something went wrong. Please try again.',
+    disabled: 'This interviewer is temporarily unavailable. Please try again later.',
+    transcript: 'Conversation',
+    empty: 'Start the interview to hear your first question.',
+    turnOf: (a: number, b: number) => `Question ${Math.min(a, b)} of ${b}`,
+    score: 'Overall score',
+    strengths: 'What worked',
+    improvements: 'What to improve',
+    retry: 'Practice again',
+    back: 'Back to dashboard',
+  },
+  ar: {
+    eyebrow: 'تدريب صوتي مباشر',
+    title: 'مقابلة مع أفاتار',
+    subtitle:
+      'محادثة حقيقية بصوت مسموع. أجب بطبيعتك — المدربة تسمعك وتتابع معك وتقيّمك في النهاية.',
+    roleLabel: 'الوظيفة المستهدفة',
+    rolePlaceholder: 'مثال: مطوّر واجهات أمامية',
+    start: 'ابدأ المقابلة',
+    starting: 'جارٍ الاتصال…',
+    listening: 'أستمع',
+    thinking: 'تفكّر',
+    speaking: 'تتحدث',
+    idle: 'جاهز',
+    done: 'مكتمل',
+    yourAnswer: 'إجابتك',
+    answerPlaceholder: 'تحدّث عبر الميكروفون أو اكتب إجابتك…',
+    send: 'أرسل الإجابة',
+    finish: 'أنهِ واحصل على التقييم',
+    scoring: 'جارٍ التقييم…',
+    restart: 'ابدأ من جديد',
+    micOn: 'تحدّث بإجابتك',
+    micOff: 'إيقاف التسجيل',
+    mute: 'كتم الصوت',
+    unmute: 'تشغيل الصوت',
+    voiceNote:
+      'يعتمد الإدخال الصوتي على محرّك المتصفح. إن لم يتوفر، اكتب إجابتك بدلًا من ذلك.',
+    micDenied: 'تم رفض الوصول إلى الميكروفون. اسمح به من المتصفح أو اكتب إجابتك.',
+    noVoice: 'الإدخال الصوتي غير مدعوم في هذا المتصفح. اكتب إجابتك.',
+    error: 'حدث خطأ ما. حاول مرة أخرى.',
+    disabled: 'هذه المدربة غير متاحة مؤقتًا. حاول لاحقًا.',
+    transcript: 'المحادثة',
+    empty: 'ابدأ المقابلة لسماع سؤالك الأول.',
+    turnOf: (a: number, b: number) => `السؤال ${Math.min(a, b)} من ${b}`,
+    score: 'النتيجة الإجمالية',
+    strengths: 'ما نجح',
+    improvements: 'ما يجب تحسينه',
+    retry: 'تدرّب مرة أخرى',
+    back: 'العودة إلى لوحة التحكم',
+  },
+} as const
+
+export default function InterviewAvatarPage() {
+  const { lang } = useI18n()
+  const { targetRole } = useUserProfile()
+  const copy = COPY[lang === 'ar' ? 'ar' : 'en']
+
+  const [role, setRole] = useState(targetRole || '')
+  const [status, setStatus] = useState<Status>('idle')
+  const [messages, setMessages] = useState<Message[]>([])
+  const [answer, setAnswer] = useState('')
+  const [interim, setInterim] = useState('')
+  const [agent, setAgent] = useState<AgentMeta | null>(null)
+  const [evaluation, setEvaluation] = useState<AvatarEvaluation | null>(null)
+  const [error, setError] = useState('')
+  const [muted, setMuted] = useState(false)
+  const [micActive, setMicActive] = useState(false)
+
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
+  const mutedRef = useRef(false)
+  const bottomRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    mutedRef.current = muted
+  }, [muted])
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort()
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages, interim, evaluation])
+
+  const candidateCount = messages.filter((message) => message.role === 'candidate').length
+  const maxTurns = agent?.maxTurns ?? 5
+
+  function stopSpeaking() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
+  }
+
+  function speak(text: string, meta?: AgentMeta) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || mutedRef.current) return
+    const voiceLanguage = (meta ?? agent)?.language === 'ar' ? 'ar-LB' : 'en-US'
+    const rate = (meta ?? agent)?.voiceRate ?? 1
+
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = voiceLanguage
+    utterance.rate = rate
+
+    const voices = window.speechSynthesis.getVoices()
+    const prefix = voiceLanguage.slice(0, 2).toLowerCase()
+    const match =
+      voices.find((voice) => voice.lang.toLowerCase() === voiceLanguage.toLowerCase()) ||
+      voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix))
+    if (match) utterance.voice = match
+
+    utterance.onstart = () => setStatus('speaking')
+    utterance.onend = () => setStatus((current) => (current === 'speaking' ? 'idle' : current))
+    utterance.onerror = () => setStatus((current) => (current === 'speaking' ? 'idle' : current))
+    window.speechSynthesis.speak(utterance)
+  }
+
+  async function callAgent(body: {
+    mode: 'start' | 'reply' | 'evaluate'
+    role?: string
+    transcript?: Message[]
+  }): Promise<{ reply?: string; agent?: AgentMeta; evaluation?: AvatarEvaluation }> {
+    const response = await fetch('/api/agents/avatar', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+    const data = (await response.json().catch(() => ({}))) as {
+      reply?: string
+      agent?: AgentMeta
+      evaluation?: AvatarEvaluation
+      error?: string
+    }
+
+    if (!response.ok) {
+      throw new Error(response.status === 503 ? copy.disabled : data.error || copy.error)
+    }
+    return data
+  }
+
+  async function startInterview() {
+    setError('')
+    setEvaluation(null)
+    setMessages([])
+    setAnswer('')
+    setInterim('')
+    setStatus('starting')
+    stopSpeaking()
+
+    try {
+      const data = await callAgent({ mode: 'start', role: role.trim() || undefined })
+      if (!data.reply || !data.agent) throw new Error(copy.error)
+      setAgent(data.agent)
+      setMessages([{ role: 'interviewer', text: data.reply }])
+      setStatus('idle')
+      speak(data.reply, data.agent)
+    } catch (caught) {
+      setStatus('idle')
+      setError(caught instanceof Error ? caught.message : copy.error)
+    }
+  }
+
+  function startListening() {
+    const Ctor = getRecognitionCtor()
+    if (!Ctor) {
+      setError(copy.noVoice)
+      return
+    }
+
+    stopSpeaking()
+    setError('')
+
+    const recognition = new Ctor()
+    recognitionRef.current = recognition
+    recognition.lang = (agent?.language ?? (lang === 'ar' ? 'ar' : 'en')) === 'ar' ? 'ar-LB' : 'en-US'
+    recognition.continuous = true
+    recognition.interimResults = true
+
+    recognition.onresult = (event) => {
+      let finalText = ''
+      let partial = ''
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index]
+        if (!result) continue
+        const transcript = result[0]?.transcript ?? ''
+        if (result.isFinal) finalText += ` ${transcript}`
+        else partial += transcript
+      }
+      if (finalText.trim()) {
+        const cleaned = finalText.trim()
+        setAnswer((current) => (current ? `${current} ${cleaned}` : cleaned))
+      }
+      setInterim(partial)
+    }
+
+    recognition.onerror = (event) => {
+      setMicActive(false)
+      setStatus((current) => (current === 'listening' ? 'idle' : current))
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setError(copy.micDenied)
+      }
+    }
+
+    recognition.onend = () => {
+      setMicActive(false)
+      setInterim('')
+      setStatus((current) => (current === 'listening' ? 'idle' : current))
+    }
+
+    try {
+      recognition.start()
+      setMicActive(true)
+      setStatus('listening')
+    } catch {
+      setError(copy.error)
+    }
+  }
+
+  function stopListening() {
+    recognitionRef.current?.stop()
+    setMicActive(false)
+    setInterim('')
+    setStatus((current) => (current === 'listening' ? 'idle' : current))
+  }
+
+  async function sendAnswer() {
+    const text = answer.trim()
+    if (!text || status === 'thinking' || status === 'starting' || status === 'evaluating') return
+
+    stopListening()
+    stopSpeaking()
+    setError('')
+    setAnswer('')
+    setInterim('')
+
+    const nextMessages: Message[] = [...messages, { role: 'candidate', text }]
+    setMessages(nextMessages)
+    setStatus('thinking')
+
+    try {
+      const data = await callAgent({ mode: 'reply', role: role.trim() || undefined, transcript: nextMessages })
+      if (!data.reply) throw new Error(copy.error)
+      setMessages([...nextMessages, { role: 'interviewer', text: data.reply }])
+      setStatus('idle')
+      speak(data.reply)
+    } catch (caught) {
+      setStatus('idle')
+      setError(caught instanceof Error ? caught.message : copy.error)
+    }
+  }
+
+  async function finishInterview() {
+    if (messages.filter((message) => message.role === 'candidate').length === 0) return
+    stopListening()
+    stopSpeaking()
+    setError('')
+    setStatus('evaluating')
+
+    try {
+      const data = await callAgent({
+        mode: 'evaluate',
+        role: role.trim() || undefined,
+        transcript: messages,
+      })
+      if (!data.evaluation) throw new Error(copy.error)
+      setEvaluation(data.evaluation)
+      setStatus('done')
+    } catch (caught) {
+      setStatus('idle')
+      setError(caught instanceof Error ? caught.message : copy.error)
+    }
+  }
+
+  const lastQuestion = [...messages].reverse().find((message) => message.role === 'interviewer')?.text ?? ''
+
+  const statusLabel =
+    status === 'speaking'
+      ? copy.speaking
+      : status === 'thinking' || status === 'starting'
+        ? copy.thinking
+        : status === 'listening'
+          ? copy.listening
+          : status === 'evaluating'
+            ? copy.scoring
+            : status === 'done'
+              ? copy.done
+              : copy.idle
+
+  return (
+    <div className="space-y-6 pb-12">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-el-warm-gray hover:text-el-black"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+            {copy.back}
+          </Link>
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-el-warm-gray">
+            {copy.eyebrow}
+          </p>
+          <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-el-black md:text-[30px]">
+            {copy.title}
+          </h1>
+          <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-el-dark-gray">
+            {copy.subtitle}
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-medium text-emerald-700">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          {statusLabel}
+        </span>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <section className="space-y-3 lg:col-span-2">
+          <div className="relative overflow-hidden rounded-2xl bg-[#0b0b0c] text-white shadow-el-card">
+            <div className="relative aspect-[4/5] w-full">
+              <Image
+                src="/images/interview-avatar.jpg"
+                alt={copy.title}
+                width={1024}
+                height={1280}
+                priority
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-[#0b0b0c]/10 to-transparent" />
+              {status === 'speaking' ? (
+                <span className="absolute start-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                  </span>
+                  {copy.speaking}
+                </span>
+              ) : null}
+              <div className="absolute inset-x-0 bottom-0 p-5">
+                <p className="text-[16px] font-semibold">{agent?.name ?? 'Nadia — AI Interviewer'}</p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-white/60">
+                  {agent?.tagline ?? copy.subtitle}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-4 shadow-el-card ring-1 ring-black/[0.03]">
+            {messages.length === 0 && status !== 'starting' ? (
+              <div className="space-y-3">
+                <label htmlFor="avatar-role" className="block text-[12px] font-medium text-el-dark-gray">
+                  {copy.roleLabel}
+                </label>
+                <input
+                  id="avatar-role"
+                  value={role}
+                  onChange={(event) => setRole(event.target.value)}
+                  placeholder={copy.rolePlaceholder}
+                  maxLength={120}
+                  className="h-10 w-full rounded-xl border border-el-border-light bg-white px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-el-black/20"
+                />
+                <Button
+                  onClick={startInterview}
+                  className="h-10 w-full rounded-xl bg-[#0b0b0c] text-[12.5px] font-semibold text-white shadow-none hover:bg-el-dark-gray"
+                >
+                  <Sparkles className="me-2 h-4 w-4" aria-hidden="true" />
+                  {copy.start}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  onClick={micActive ? stopListening : startListening}
+                  disabled={status === 'thinking' || status === 'starting' || status === 'evaluating' || status === 'done'}
+                  className={
+                    micActive
+                      ? 'h-9 rounded-xl bg-red-600 text-[12px] font-semibold text-white shadow-none hover:bg-red-700'
+                      : 'h-9 rounded-xl bg-el-black text-[12px] font-semibold text-white shadow-none hover:bg-el-dark-gray'
+                  }
+                >
+                  {micActive ? (
+                    <MicOff className="me-2 h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Mic className="me-2 h-4 w-4" aria-hidden="true" />
+                  )}
+                  {micActive ? copy.micOff : copy.micOn}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    if (muted) {
+                      setMuted(false)
+                      mutedRef.current = false
+                    } else {
+                      setMuted(true)
+                      mutedRef.current = true
+                      stopSpeaking()
+                    }
+                  }}
+                  className="h-9 rounded-xl border-el-border-light bg-white px-3 text-[12px] font-medium text-el-black shadow-none hover:bg-el-near-white"
+                >
+                  {muted ? (
+                    <VolumeX className="me-1.5 h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Volume2 className="me-1.5 h-4 w-4" aria-hidden="true" />
+                  )}
+                  {muted ? copy.unmute : copy.mute}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => speak(lastQuestion)}
+                  disabled={status === 'speaking' || messages.length === 0}
+                  className="h-9 rounded-xl border-el-border-light bg-white px-3 text-[12px] font-medium text-el-black shadow-none hover:bg-el-near-white"
+                  aria-label={copy.speaking}
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                {micActive ? (
+                  <Button
+                    type="button"
+                    onClick={stopListening}
+                    className="h-9 rounded-xl bg-el-black px-3 text-[12px] font-semibold text-white shadow-none"
+                  >
+                    <Square className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    {copy.micOff}
+                  </Button>
+                ) : null}
+              </div>
+            )}
+
+            {messages.length > 0 ? (
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-3">
+                <span className="text-[11px] text-el-warm-gray">
+                  {copy.turnOf(candidateCount + 1, maxTurns)}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      stopListening()
+                      stopSpeaking()
+                      setMessages([])
+                      setEvaluation(null)
+                      setAgent(null)
+                      setAnswer('')
+                      setStatus('idle')
+                      setError('')
+                    }}
+                    className="h-8 rounded-lg px-2.5 text-[11.5px] font-medium text-el-dark-gray hover:bg-el-near-white"
+                  >
+                    {copy.restart}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={finishInterview}
+                    disabled={
+                      candidateCount === 0 ||
+                      status === 'evaluating' ||
+                      status === 'thinking' ||
+                      Boolean(evaluation)
+                    }
+                    className="h-8 rounded-lg bg-emerald-600 px-3 text-[11.5px] font-semibold text-white shadow-none hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {status === 'evaluating' ? (
+                      <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {status === 'evaluating' ? copy.scoring : copy.finish}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            <p className="mt-3 text-[10.5px] leading-relaxed text-el-warm-gray">{copy.voiceNote}</p>
+          </div>
+        </section>
+
+        <section className="flex min-h-[520px] flex-col rounded-2xl bg-white p-4 shadow-el-card ring-1 ring-black/[0.03] lg:col-span-3">
+          <div className="flex items-center justify-between border-b border-black/[0.05] pb-2.5">
+            <h2 className="text-[14px] font-semibold text-el-black">{copy.transcript}</h2>
+            {agent ? (
+              <span className="text-[11px] text-el-warm-gray">
+                {agent.name} · {agent.language === 'ar' ? 'AR' : 'EN'}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="scrollbar-thin mt-3 flex-1 space-y-3 overflow-y-auto pe-1">
+            {messages.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-el-border-light bg-el-near-white/50 px-6 py-10 text-center">
+                <Mic className="h-6 w-6 text-el-warm-gray" aria-hidden="true" />
+                <p className="mt-3 max-w-xs text-[12.5px] leading-relaxed text-el-dark-gray">{copy.empty}</p>
+              </div>
+            ) : (
+              messages.map((message, index) => (
+                <div
+                  key={`${message.role}-${index}`}
+                  className={
+                    message.role === 'interviewer'
+                      ? 'flex gap-2.5'
+                      : 'flex flex-row-reverse gap-2.5'
+                  }
+                >
+                  <span
+                    className={
+                      message.role === 'interviewer'
+                        ? 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0b0b0c] text-[10px] font-semibold text-white'
+                        : 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-el-light-gray text-[10px] font-semibold text-el-dark-gray'
+                    }
+                    aria-hidden="true"
+                  >
+                    {message.role === 'interviewer' ? 'AI' : 'You'}
+                  </span>
+                  <div
+                    className={
+                      message.role === 'interviewer'
+                        ? 'max-w-[85%] rounded-2xl bg-el-near-white px-3.5 py-2.5 text-[13px] leading-relaxed text-el-black'
+                        : 'max-w-[85%] rounded-2xl bg-[#0b0b0c] px-3.5 py-2.5 text-[13px] leading-relaxed text-white'
+                    }
+                  >
+                    {message.text}
+                  </div>
+                </div>
+              ))
+            )}
+
+            {status === 'thinking' || status === 'starting' ? (
+              <div className="flex items-center gap-2 text-[12px] text-el-warm-gray">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                {copy.thinking}
+              </div>
+            ) : null}
+
+            {interim ? (
+              <div className="flex flex-row-reverse gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-el-light-gray text-[10px] font-semibold text-el-dark-gray">
+                  You
+                </span>
+                <div className="max-w-[85%] rounded-2xl border border-dashed border-el-border-light bg-white px-3.5 py-2.5 text-[13px] italic leading-relaxed text-el-warm-gray">
+                  {interim}
+                </div>
+              </div>
+            ) : null}
+
+            {evaluation ? (
+              <div className="mt-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+                      {copy.score}
+                    </p>
+                    <p className="mt-1 text-[13px] font-medium text-emerald-900">{evaluation.verdict}</p>
+                  </div>
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[20px] font-semibold text-emerald-700 shadow-el-card">
+                    {Math.round(evaluation.score)}
+                  </div>
+                </div>
+                <p className="mt-3 text-[12.5px] leading-relaxed text-el-dark-gray">{evaluation.summary}</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+                      {copy.strengths}
+                    </p>
+                    <ul className="mt-1.5 space-y-1 text-[12px] leading-relaxed text-el-dark-gray">
+                      {evaluation.strengths.map((item) => (
+                        <li key={item} className="flex gap-1.5">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700">
+                      {copy.improvements}
+                    </p>
+                    <ul className="mt-1.5 space-y-1 text-[12px] leading-relaxed text-el-dark-gray">
+                      {evaluation.improvements.map((item) => (
+                        <li key={item} className="flex gap-1.5">
+                          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setEvaluation(null)
+                    setMessages([])
+                    setAgent(null)
+                    setAnswer('')
+                    setStatus('idle')
+                  }}
+                  className="mt-4 h-9 rounded-lg bg-[#0b0b0c] px-3.5 text-[12px] font-semibold text-white shadow-none hover:bg-el-dark-gray"
+                >
+                  <RotateCcw className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  {copy.retry}
+                </Button>
+              </div>
+            ) : null}
+
+            <div ref={bottomRef} />
+          </div>
+
+          {error ? (
+            <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+              {error}
+            </p>
+          ) : null}
+
+          {messages.length > 0 && !evaluation ? (
+            <div className="mt-3 border-t border-black/[0.05] pt-3">
+              <label htmlFor="avatar-answer" className="mb-1.5 block text-[11px] font-medium text-el-warm-gray">
+                {copy.yourAnswer}
+              </label>
+              <div className="flex items-end gap-2">
+                <textarea
+                  id="avatar-answer"
+                  value={answer}
+                  onChange={(event) => setAnswer(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                      event.preventDefault()
+                      void sendAnswer()
+                    }
+                  }}
+                  rows={2}
+                  maxLength={4000}
+                  placeholder={copy.answerPlaceholder}
+                  className="w-full resize-none rounded-xl border border-el-border-light bg-white px-3 py-2 text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-el-black/20"
+                />
+                <Button
+                  type="button"
+                  onClick={sendAnswer}
+                  disabled={
+                    !answer.trim() ||
+                    status === 'thinking' ||
+                    status === 'starting' ||
+                    status === 'evaluating' ||
+                    status === 'done'
+                  }
+                  className="h-10 shrink-0 rounded-xl bg-[#0b0b0c] px-3.5 text-[12px] font-semibold text-white shadow-none hover:bg-el-dark-gray disabled:opacity-50"
+                >
+                  <Send className="me-1.5 h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
+                  {copy.send}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      </div>
+    </div>
+  )
+}

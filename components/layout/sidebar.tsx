@@ -12,8 +12,10 @@ import {
   LogOut,
   PlayCircle,
   Scale,
+  ShieldCheck,
   Target,
   UserRound,
+  Video,
   Workflow,
   X,
 } from 'lucide-react'
@@ -22,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/ui/logo'
 import { signOutEverywhere } from '@/lib/client/auth'
 import { useI18n } from '@/components/providers/language-provider'
+import { useAdminStatus } from '@/components/providers/admin-status'
 import type { Dictionary } from '@/lib/i18n/dictionary'
 
 type NavLabelKey = keyof Pick<
@@ -32,11 +35,13 @@ type NavLabelKey = keyof Pick<
   | 'scout'
   | 'skillsets'
   | 'interviewPrep'
+  | 'interviewAvatar'
   | 'application'
   | 'resources'
   | 'laborRights'
   | 'benchmark'
   | 'profile'
+  | 'admin'
 >
 
 type GroupKey = keyof Dictionary['nav']['groups']
@@ -67,6 +72,7 @@ const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
   {
     key: 'prepare',
     items: [
+      { key: 'interviewAvatar', href: '/interview-avatar', icon: Video, badge: true },
       { key: 'interviewPrep', href: '/interview-prep', icon: Target },
       { key: 'application', href: '/application', icon: Briefcase },
       { key: 'resources', href: '/resources', icon: FolderOpen },
@@ -84,6 +90,12 @@ const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
 export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (v: boolean) => void }) {
   const pathname = usePathname()
   const { t } = useI18n()
+  const { isAdmin } = useAdminStatus()
+
+  const groups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => item.key !== 'studio' || isAdmin),
+  }))
 
   const handleLogout = async () => {
     await signOutEverywhere()
@@ -121,7 +133,7 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
         </div>
 
         <nav aria-label="Primary" className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-2 pt-4">
-          {NAV_GROUPS.map((group, groupIndex) => (
+          {groups.map((group, groupIndex) => (
             <div key={group.key} className={cn(groupIndex > 0 && 'mt-5')}>
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-el-warm-gray/80">
                 {t.nav.groups[group.key]}
@@ -169,6 +181,19 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
         </nav>
 
         <div className="space-y-0.5 px-3 pb-2">
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              onClick={() => setIsOpen && setIsOpen(false)}
+              className="group flex items-center gap-3 rounded-[8px] px-3 py-2 text-[13.5px] font-medium text-el-dark-gray transition-colors hover:bg-el-near-white hover:text-el-black"
+            >
+              <ShieldCheck
+                className="h-[18px] w-[18px] flex-shrink-0 text-el-warm-gray group-hover:text-el-black"
+                aria-hidden="true"
+              />
+              {t.nav.admin}
+            </Link>
+          ) : null}
           <Link
             href="/profile"
             onClick={() => setIsOpen && setIsOpen(false)}

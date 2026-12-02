@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Bell, Languages, LogOut, Menu, Search } from 'lucide-react'
+import Link from 'next/link'
+import { Bell, Languages, LogOut, Menu, Search, ShieldCheck } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -17,6 +18,7 @@ import { useRouter } from 'next/navigation'
 import { useUserProfile } from '@/lib/store/user-profile'
 import { signOutEverywhere } from '@/lib/client/auth'
 import { useI18n } from '@/components/providers/language-provider'
+import { useAdminStatus } from '@/components/providers/admin-status'
 import { dictionaries, type Dictionary } from '@/lib/i18n/dictionary'
 
 type DestinationKey = keyof Pick<
@@ -27,6 +29,7 @@ type DestinationKey = keyof Pick<
   | 'scout'
   | 'skillsets'
   | 'interviewPrep'
+  | 'interviewAvatar'
   | 'application'
   | 'resources'
   | 'laborRights'
@@ -38,6 +41,7 @@ const DESTINATIONS: Array<{ key: DestinationKey; href: string }> = [
   { key: 'dashboard', href: '/dashboard' },
   { key: 'tracker', href: '/tracker' },
   { key: 'scout', href: '/scout' },
+  { key: 'interviewAvatar', href: '/interview-avatar' },
   { key: 'interviewPrep', href: '/interview-prep' },
   { key: 'skillsets', href: '/skillsets' },
   { key: 'application', href: '/application' },
@@ -52,11 +56,12 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   const router = useRouter()
   const { fullName, email, initials } = useUserProfile()
   const { t, lang, toggle } = useI18n()
+  const { isAdmin } = useAdminStatus()
   const [query, setQuery] = useState('')
   const [searchHint, setSearchHint] = useState('')
 
-  const displayName = fullName || 'Guest User'
-  const displayEmail = email || 'demo@muwaazaf.com'
+  const displayName = fullName || (email ? email.split('@')[0] : 'Signed in')
+  const displayEmail = email || 'Signed in'
   const avatarInitial = initials()
 
   const handleLogout = async () => {
@@ -126,6 +131,14 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
           <Languages className="h-4 w-4" aria-hidden="true" />
           <span>{t.header.languageShort}</span>
         </Button>
+
+        {isAdmin ? (
+          <Button asChild variant="ghost" size="icon" className="rounded-full text-muted-foreground hover:bg-el-near-white">
+            <Link href="/admin" aria-label={t.nav.admin}>
+              <ShieldCheck className="h-5 w-5" />
+            </Link>
+          </Button>
+        ) : null}
 
         <Button variant="ghost" size="icon" className="relative rounded-full text-muted-foreground hover:bg-el-near-white" aria-label={t.header.notifications}>
           <Bell className="h-5 w-5" />

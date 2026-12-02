@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, CheckCircle2, Loader2, MailCheck, PlayCircle } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Loader2, MailCheck } from 'lucide-react'
 import { AuthShell } from '@/components/auth/auth-shell'
+import { OAuthButtons } from '@/components/auth/oauth-buttons'
 import { PasswordField } from '@/components/auth/password-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -119,7 +120,7 @@ export default function SignupPage() {
 
     const supabase = createClient()
     if (!supabase) {
-      setError('Account creation is not configured in this environment. Use the interactive demo instead.')
+      setError('Account creation is not configured in this environment.')
       return
     }
 
@@ -198,26 +199,6 @@ export default function SignupPage() {
     }
   }
 
-  const handleDemo = async () => {
-    setError('')
-    try {
-      const response = await fetch('/api/auth/demo', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      })
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}))
-        setError(data.error || 'Demo mode is unavailable right now.')
-        return
-      }
-      window.location.assign('/dashboard')
-    } catch {
-      setError('Could not start the demo. Please try again.')
-    }
-  }
-
   if (pendingEmail) {
     return (
       <AuthShell
@@ -281,26 +262,12 @@ export default function SignupPage() {
         'Built for the Lebanese and MENA job market',
       ]}
       footer={
-        <div className="space-y-4">
-          {!authConfigured ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleDemo}
-              className="h-12 w-full rounded-xl border-el-border-light bg-el-near-white text-[14px] font-medium text-el-black shadow-none hover:bg-el-light-gray"
-            >
-              <PlayCircle className="mr-2 h-4 w-4" aria-hidden="true" />
-              Explore the interactive demo
-            </Button>
-          ) : null}
-
-          <p className="text-center text-[13px] text-el-dark-gray">
-            Already have an account?{' '}
-            <Link href="/login" className="font-semibold text-el-black underline-offset-4 hover:underline">
-              Sign in
-            </Link>
-          </p>
-        </div>
+        <p className="text-center text-[13px] text-el-dark-gray">
+          Already have an account?{' '}
+          <Link href="/login" className="font-semibold text-el-black underline-offset-4 hover:underline">
+            Sign in
+          </Link>
+        </p>
       }
     >
       <form onSubmit={handleSignup} noValidate className="space-y-4">
@@ -315,10 +282,17 @@ export default function SignupPage() {
 
         {!authConfigured ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-800">
-            Account creation is not configured on this deployment. The interactive demo is
-            fully available.
+            Account creation is not configured on this deployment yet.
           </div>
         ) : null}
+
+        <OAuthButtons redirectTo="/dashboard" onError={setError} disabled={isLoading} />
+
+        <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.18em] text-el-warm-gray">
+          <span className="h-px flex-1 bg-el-border-light" />
+          or use email
+          <span className="h-px flex-1 bg-el-border-light" />
+        </div>
 
         <div className="space-y-2">
           <Label htmlFor="fullName" className="text-[13px] font-medium text-el-black">

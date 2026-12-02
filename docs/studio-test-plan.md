@@ -24,7 +24,7 @@ Environments:
 - **Production** — `https://project-2alwm.vercel.app` (Vercel), Gemini server key configured via `GEMINI_API_KEY`.
 - **CI** — GitHub Actions `verify` job (tsc, ESLint, `next build`, SBOM) must stay green for every commit.
 
-Test accounts: one signed-in user (`u_<id>` scope), one **demo** session (`scope: demo`, shared store). Never test destructive flows on another user's real account.
+Test accounts: one signed-in **user** and one **admin** account created in Supabase (see `docs/admin-auth-setup.md`). The demo login was removed. Never test destructive flows on another user's real account.
 
 Prerequisites for a full pass:
 
@@ -143,7 +143,8 @@ Exit criteria: zero open S1/S2, ≤ 3 open S3 with documented workarounds, CI gr
 | T8.4 | Workflow save >256 KB / canvas >128 KB | `413` |
 | T8.5 | Wrong `Content-Type` | `415` |
 | T8.6 | XSS probe in note text / workflow name (`<img src=x onerror=...>`) | Rendered inert (escaped), never executed |
-| T8.7 | Demo session vs signed-in user | Separate storage scopes; demo cannot read a user's workflows or runs |
+| T8.7 | Removed demo route | `POST /api/auth/demo` returns `404`; no demo button on `/login` or `/signup` |
+| T8.7b | Non-admin opens `/studio` or `/admin` | 307 redirect to `/dashboard`; `/api/admin/agents` returns `403` |
 | T8.8 | SSE response headers | `no-store`, `X-Accel-Buffering: no`, no `Connection` header |
 | T8.9 | Unauthenticated `/studio*` page load | 307 to `/login?redirect=…` |
 
@@ -180,13 +181,40 @@ Exit criteria: zero open S1/S2, ≤ 3 open S3 with documented workarounds, CI gr
 
 ---
 
+### T12 — Admin control room
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| T12.1 | Admin opens `/admin` | Overview renders users, studio runs, agent status, service health |
+| T12.2 | Admin opens `/admin/agents` | Interview avatar form loads current config; live preview updates while typing |
+| T12.3 | Save agent changes | `PUT /api/admin/agents` 200; reload shows persisted values; main-site avatar uses new name/persona/voice |
+| T12.4 | Disable the agent, open `/interview-avatar`, start | Start returns 503 with a friendly unavailable message |
+| T12.5 | User (non-admin) calls `PUT /api/admin/agents` | `403 Admin access required` |
+| T12.6 | Admin opens `/studio` | Studio loads; admin can run workflows |
+
+### T13 — Avatar voice interview
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| T13.1 | Open `/interview-avatar`, start | First question appears and is spoken (TTS); status shows Speaking then Ready |
+| T13.2 | Mic button, answer aloud | Interim text shows, final text lands in the answer box; recorder stops cleanly |
+| T13.3 | Send answer | Interviewer follow-up appears and is spoken; question counter advances |
+| T13.4 | Mute voice, send answer | Reply is text-only; unmute speaks the next reply |
+| T13.5 | Finish & get score | Evaluation card with 0–100 score, verdict, strengths, improvements |
+| T13.6 | Deny microphone permission | Clear inline message; typed answers still work |
+| T13.7 | Browser without SpeechRecognition | Mic click explains it is unsupported; typing works |
+| T13.8 | Arabic agent language | TTS/STT request `ar-LB`; fallback voice acceptable if absent |
+| T13.9 | RTL UI | Avatar page mirrors layout; chat bubbles and icons align correctly |
+
+---
+
 ## 4. Regression checklist (non-Studio surfaces)
 
 - [ ] Dashboard stats still read `muwaazaf_tracker_jobs` and update after tracker edits.
 - [ ] Sidebar links all resolve; active state correct on nested routes (`/studio/notes`, `/studio/runs`).
 - [ ] Header search finds tools by English **and** Arabic labels; unknown queries show the inline "no match" hint.
 - [ ] Sign out from header and sidebar returns to `/login`.
-- [ ] Demo sign-in still works from `/login` and lands on `/dashboard`.
+- [ ] Demo sign-in removed: `/login` and `/signup` show Google/Apple only; `/api/auth/demo` returns 404.
 - [ ] Existing pages (tracker, scout, interview-prep, skillsets, application, rights, benchmark, resources, profile) load, and their forms still submit after the shell change.
 - [ ] CSP: no new console errors on any page (aurora/grid are pure CSS, hero image is same-origin).
 
@@ -223,7 +251,8 @@ JAR=$(mktemp)
 
 # Auth guards
 curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/studio/catalog"            # expect 401
-curl -s -c "$JAR" -H 'Content-Type: application/json' -d '{}' "$BASE/api/auth/demo"   # demo session
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/auth/demo"         # expect 404 (demo removed)
+# Sign in with the test account in a browser, then export the cookie jar as $JAR.
 
 # Catalog + persistence
 curl -s -b "$JAR" "$BASE/api/studio/catalog" | head -c 300

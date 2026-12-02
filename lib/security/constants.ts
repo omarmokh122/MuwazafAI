@@ -1,6 +1,6 @@
+// Kept only so existing demo cookies can be actively cleared on every response.
 export const DEMO_COOKIE = 'muwaazaf_demo_session'
 export const LEGACY_DEMO_COOKIE = 'demo_mode'
-export const DEMO_TTL_SECONDS = 60 * 60 * 24
 
 export const IS_PROD = process.env.NODE_ENV === 'production'
 
@@ -16,8 +16,10 @@ export const PROTECTED_ROUTES = [
   '/profile',
   '/tracker',
   '/interview-prep',
+  '/interview-avatar',
   '/skillsets',
   '/studio',
+  '/admin',
   '/reset-password',
 ]
 

@@ -2,7 +2,7 @@ import { withGetGuard, withJsonGuard } from '@/lib/security/api-guard'
 import { apiError, json } from '@/lib/security/http'
 import { executeWorkflow } from '@/lib/studio/engine'
 import { studioRunRequestSchema } from '@/lib/studio/schemas'
-import { appendRun, loadRun, loadRuns, studioUserKey } from '@/lib/studio/store'
+import { appendRun, bumpStudioRunStats, loadRun, loadRuns, studioUserKey } from '@/lib/studio/store'
 import type { RunEvent, StudioRun } from '@/lib/studio/types'
 import { describeError, logEvent } from '@/lib/observability/logger'
 
@@ -67,7 +67,10 @@ export const POST = withJsonGuard(
           })
         } finally {
           try {
-            if (run) await appendRun(userKey, run)
+            if (run) {
+              await appendRun(userKey, run)
+              await bumpStudioRunStats(run.status)
+            }
           } catch (error) {
             await logEvent('warn', 'studio_run_persist_failed', { error: describeError(error) })
           }

@@ -1,6 +1,8 @@
 import type { StudioCanvas, StudioRun, StudioWorkflow } from './types'
 
 const KEY_PREFIX = 'muwaazaf:studio:v1'
+const STATS_RUNS_KEY = 'muwaazaf:studio:stats:runs'
+const STATS_FAILED_KEY = 'muwaazaf:studio:stats:failed'
 const TTL_SECONDS = 60 * 60 * 24 * 30
 const MAX_WORKFLOWS = 20
 const MAX_RUNS = 20
@@ -139,4 +141,39 @@ export async function appendRun(userKey: string, run: StudioRun): Promise<void> 
   const runs = await loadRuns(userKey)
   const next = [trimRun(run), ...runs.filter((item) => item.id !== run.id)].slice(0, MAX_RUNS)
   await setJson(scopeKey(userKey, 'runs'), next)
+}
+
+export type StudioRunStats = { runs: number; failed: number }
+
+export async function bumpStudioRunStats(status: string): Promise<void> {
+  const failed = status === 'failed'
+  const incremented = await redisCommand(['INCR', STATS_RUNS_KEY])
+
+  if (incremented !== undefined) {
+    if (failed) await redisCommand(['INCR', STATS_FAILED_KEY])
+    return
+  }
+
+  memory.set(STATS_RUNS_KEY, String(Number(memory.get(STATS_RUNS_KEY) ?? '0') + 1))
+  if (failed) {
+    memory.set(STATS_FAILED_KEY, String(Number(memory.get(STATS_FAILED_KEY) ?? '0') + 1))
+  }
+}
+
+export async function readStudioRunStats(): Promise<StudioRunStats> {
+  const [runs, failed] = await Promise.all([
+    redisCommand(['GET', STATS_RUNS_KEY]),
+    redisCommand(['GET', STATS_FAILED_KEY]),
+  ])
+
+  const remoteRuns = typeof runs === 'string' ? Number(runs) : Number.NaN
+  if (Number.isFinite(remoteRuns)) {
+    const remoteFailed = typeof failed === 'string' ? Number(failed) : 0
+    return { runs: remoteRuns, failed: Number.isFinite(remoteFailed) ? remoteFailed : 0 }
+  }
+
+  return {
+    runs: Number(memory.get(STATS_RUNS_KEY) ?? '0') || 0,
+    failed: Number(memory.get(STATS_FAILED_KEY) ?? '0') || 0,
+  }
 }

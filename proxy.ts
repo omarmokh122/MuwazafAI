@@ -2,11 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import {
   AUTH_ROUTES,
-  DEMO_COOKIE,
   PROTECTED_ROUTES,
   PUBLIC_API_PREFIXES,
 } from '@/lib/security/constants'
-import { verifyDemoToken } from '@/lib/security/demo-session'
 import {
   apiError,
   applySecurityHeaders,
@@ -43,9 +41,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
   let user = null
 
-  const isDemo = await verifyDemoToken(request.cookies.get(DEMO_COOKIE)?.value)
-
-  if (!isDemo && needsSession && isSupabaseConfigured() && hasSupabaseAuthCookie(request)) {
+  if (needsSession && isSupabaseConfigured() && hasSupabaseAuthCookie(request)) {
     try {
       const supabase = createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -73,7 +69,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const isAuthenticated = Boolean(user) || isDemo
+  const isAuthenticated = Boolean(user)
 
   if (!isAuthenticated && isProtectedPage) {
     const redirectUrl = request.nextUrl.clone()
@@ -86,13 +82,6 @@ export async function proxy(request: NextRequest) {
   if (isAuthenticated && isAuthPage) {
     const redirectUrl = request.nextUrl.clone()
     redirectUrl.pathname = '/dashboard'
-    redirectUrl.search = ''
-    return applySecurityHeaders(NextResponse.redirect(redirectUrl))
-  }
-
-  if (isDemo && pathname === '/reset-password') {
-    const redirectUrl = request.nextUrl.clone()
-    redirectUrl.pathname = '/login'
     redirectUrl.search = ''
     return applySecurityHeaders(NextResponse.redirect(redirectUrl))
   }

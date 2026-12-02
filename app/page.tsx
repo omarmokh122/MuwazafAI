@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useRef, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
-import { Brain, ArrowRight, PlayCircle, Activity, Briefcase, ChevronRight } from 'lucide-react'
+import { Brain, ArrowRight, Briefcase, ChevronRight } from 'lucide-react'
 import { Logo } from '@/components/ui/logo'
 
 /* ─── Dot Grid Canvas (follows mouse) ────────────────────────── */
@@ -77,35 +77,6 @@ function DotGrid() {
 }
 
 export default function LandingPage() {
-  const [isDemoLoading, setIsDemoLoading] = useState(false)
-  const [demoError, setDemoError] = useState('')
-
-  const handleDemoLogin = async () => {
-    setIsDemoLoading(true)
-    setDemoError('')
-    try {
-      const response = await fetch('/api/auth/demo', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      })
-      if (!response.ok) {
-        setDemoError(
-          response.status === 429
-            ? 'Too many demo sessions from this network. Please try again later.'
-            : 'The demo is unavailable right now. Please try again.'
-        )
-        return
-      }
-      window.location.assign('/dashboard')
-    } catch {
-      setDemoError('Could not start the demo. Please try again.')
-    } finally {
-      setIsDemoLoading(false)
-    }
-  }
-
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -176,14 +147,13 @@ export default function LandingPage() {
             </motion.p>
             
             <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center justify-center gap-4 pointer-events-auto">
-              <button 
-                onClick={handleDemoLogin} 
-                disabled={isDemoLoading}
+              <Link
+                href="/login"
                 className="bg-el-warm-stone/80 backdrop-blur-md text-el-black font-medium py-3 pl-5 pr-6 flex items-center justify-center text-[16px] rounded-[30px] w-full sm:w-auto shadow-el-warm-lift hover:bg-el-warm-stone transition-all duration-300"
               >
-                {isDemoLoading ? <Activity className="h-5 w-5 animate-spin mr-3 opacity-60" /> : <PlayCircle className="h-5 w-5 mr-3 opacity-60" />}
-                Interactive Demo
-              </button>
+                <Briefcase className="h-5 w-5 mr-3 opacity-60" />
+                Sign In
+              </Link>
               <Link 
                 href="/signup"
                 className="bg-el-white text-el-black border shadow-el-outline-ring font-medium py-3 px-6 flex items-center justify-center text-[16px] rounded-full w-full sm:w-auto hover:bg-el-near-white transition-colors group"
@@ -192,16 +162,6 @@ export default function LandingPage() {
                 <ArrowRight className="ml-2 h-4 w-4 opacity-60 group-hover:translate-x-1 transition-transform" />
               </Link>
             </motion.div>
-
-            {demoError ? (
-              <motion.p
-                variants={itemVariants}
-                role="alert"
-                className="mt-6 text-[13px] font-medium text-red-600"
-              >
-                {demoError}
-              </motion.p>
-            ) : null}
           </motion.div>
         </section>
 
