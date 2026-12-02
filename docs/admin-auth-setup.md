@@ -100,10 +100,13 @@ Redeploy after adding env vars.
 5. Supabase → **Authentication → Providers → Google** → enable → paste Client ID/secret → save.
 6. Supabase → **Authentication → URL Configuration**:
    - Site URL: `https://project-2alwm.vercel.app`
-   - Redirect URLs (add all):
+   - Redirect URLs (add all — the wildcard entries matter because sign-in appends
+     `?next=/dashboard` to the callback URL):
      ```
      https://project-2alwm.vercel.app/auth/callback
+     https://project-2alwm.vercel.app/auth/callback**
      http://localhost:3000/auth/callback
+     http://localhost:3000/auth/callback**
      ```
 7. Test: `/login` → **Continue with Google** → consent → lands on `/dashboard`.
 
