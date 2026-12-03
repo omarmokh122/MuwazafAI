@@ -24,7 +24,7 @@ export type JobInput = {
   status: 'draft' | 'open'
 }
 
-export type JobPatch = Partial<JobInput> & { status?: JobStatus }
+export type JobPatch = Omit<Partial<JobInput>, 'status'> & { status?: JobStatus }
 
 export type CompanyInput = {
   name: string
