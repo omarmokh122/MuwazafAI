@@ -20,7 +20,6 @@ export function CompaniesReview() {
   const [reviewing, setReviewing] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setError('')
     try {
       const response = await fetch('/api/admin/companies', { credentials: 'same-origin' })
       const data = await response.json().catch(() => ({}))
