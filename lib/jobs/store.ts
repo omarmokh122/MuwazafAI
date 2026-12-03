@@ -86,11 +86,29 @@ function firstCompany(value: JoinedJobRow['companies']): JoinedCompany | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
+function toJobRecord(row: JoinedJobRow): JobRecord {
+  return {
+    id: row.id,
+    company_id: row.company_id,
+    title: row.title,
+    description: row.description,
+    location: row.location,
+    employment_type: row.employment_type,
+    work_mode: row.work_mode,
+    salary_min: row.salary_min,
+    salary_max: row.salary_max,
+    currency: row.currency,
+    skills: row.skills,
+    status: row.status,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }
+}
+
 function toJobWithCompany(row: JoinedJobRow): JobWithCompany {
   const company = firstCompany(row.companies)
-  const { companies: _companies, ...job } = row
   return {
-    ...job,
+    ...toJobRecord(row),
     companyName: company?.name ?? 'Company',
     companyLocation: company?.location ?? null,
   }
@@ -158,7 +176,7 @@ export async function getJobDetail(
 
   const row = data as JoinedJobRow
   const company = firstCompany(row.companies)
-  const { companies: _companies, ...job } = row
+  const job = toJobRecord(row)
 
   let applied = false
   let applicationStatus: ApplicationStatus | null = null
@@ -179,7 +197,7 @@ export async function getJobDetail(
   }
 
   return {
-    job: job as JobRecord,
+    job,
     companyName: company?.name ?? 'Company',
     companyLocation: company?.location ?? null,
     companyAbout: company?.about ?? null,
