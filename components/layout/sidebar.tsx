@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Briefcase,
+  Building2,
   FileSearch,
   FolderOpen,
   LayoutDashboard,
@@ -33,6 +34,8 @@ type NavLabelKey = keyof Pick<
   | 'studio'
   | 'tracker'
   | 'scout'
+  | 'jobs'
+  | 'company'
   | 'skillsets'
   | 'interviewPrep'
   | 'interviewAvatar'
@@ -58,12 +61,14 @@ const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
     key: 'workspace',
     items: [
       { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard },
+      { key: 'company', href: '/company', icon: Building2 },
       { key: 'studio', href: '/studio', icon: Workflow, badge: true },
     ],
   },
   {
     key: 'search',
     items: [
+      { key: 'jobs', href: '/jobs', icon: Briefcase, badge: true },
       { key: 'tracker', href: '/tracker', icon: ListTodo },
       { key: 'scout', href: '/scout', icon: FileSearch },
       { key: 'skillsets', href: '/skillsets', icon: PlayCircle },

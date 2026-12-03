@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowRight,
   Bot,
+  Building2,
   CheckCircle2,
   CircleDashed,
   Database,
@@ -90,6 +91,13 @@ export default async function AdminOverviewPage() {
           >
             <Bot className="h-4 w-4" aria-hidden="true" />
             Manage agents
+          </Link>
+          <Link
+            href="/admin/companies"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.04] px-4 text-[12.5px] font-medium text-white hover:bg-white/10"
+          >
+            <Building2 className="h-4 w-4" aria-hidden="true" />
+            Review companies
           </Link>
           <Link
             href="/studio"

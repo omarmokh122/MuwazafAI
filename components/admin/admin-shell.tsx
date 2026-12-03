@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowLeft, Bot, LayoutDashboard, LogOut, Workflow } from 'lucide-react'
+import { ArrowLeft, Bot, Building2, LayoutDashboard, LogOut, Workflow } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/ui/logo'
@@ -11,6 +11,7 @@ import { signOutEverywhere } from '@/lib/client/auth'
 const NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/agents', label: 'Agents', icon: Bot },
+  { href: '/admin/companies', label: 'Companies', icon: Building2 },
   { href: '/studio', label: 'Agent Studio', icon: Workflow },
 ]
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -12,6 +12,7 @@ import { FileSearch, Loader2, CheckCircle2, AlertCircle, Target, UploadCloud, Ar
 import { useRouter } from 'next/navigation'
 import { useInterviewStore } from '@/lib/store/interview-store'
 import { useUserProfile } from '@/lib/store/user-profile'
+import { jobToDescription, readJobParam } from '@/lib/jobs/format'
 
 type MatchResult = {
   score: number
@@ -30,6 +31,20 @@ export default function CVMatcherPage() {
   const [result, setResult] = useState<MatchResult | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const jobFileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const jobId = readJobParam()
+    if (!jobId) return
+    const controller = new AbortController()
+    fetch(`/api/jobs/${jobId}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.job) return
+        setJobText((current) => current || jobToDescription(data.job, data.companyName))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]

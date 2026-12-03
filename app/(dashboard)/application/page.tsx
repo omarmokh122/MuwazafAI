@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useInterviewStore } from '@/lib/store/interview-store'
+import { jobToDescription, readJobParam } from '@/lib/jobs/format'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +31,21 @@ export default function CoverLetterPage() {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const jobFileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const jobId = readJobParam()
+    if (!jobId) return
+    const controller = new AbortController()
+    fetch(`/api/jobs/${jobId}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.job) return
+        setLocalJobText((current) => current || jobToDescription(data.job, data.companyName))
+        if (data.companyName) setCompanyName((current) => current || data.companyName)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
 
   const handleJobFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
