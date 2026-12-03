@@ -31,13 +31,15 @@ type FormGuardOptions = BaseGuardOptions
 type JsonHandler<T> = (
   request: NextRequest,
   data: T,
-  context: GuardContext
+  context: GuardContext,
+  routeContext?: unknown
 ) => Promise<Response>
 
 type FormHandler = (
   request: NextRequest,
   formData: FormData,
-  context: GuardContext
+  context: GuardContext,
+  routeContext?: unknown
 ) => Promise<Response>
 
 const DEFAULT_LIMIT = 20
@@ -178,8 +180,8 @@ async function logFailure(meta: RequestMeta, error: unknown): Promise<Response> 
 export function withJsonGuard<T>(
   options: JsonGuardOptions<T>,
   handler: JsonHandler<T>
-): (request: NextRequest) => Promise<Response> {
-  return async (request: NextRequest) => {
+): (request: NextRequest, routeContext?: unknown) => Promise<Response> {
+  return async (request: NextRequest, routeContext?: unknown) => {
     const meta = startRequest(request, options.scope)
     const pre = await preflight(request, options)
     if (pre instanceof Response) return finish(meta, pre)
@@ -197,7 +199,7 @@ export function withJsonGuard<T>(
         )
       }
 
-      const response = await handler(request, parsed.data, pre)
+      const response = await handler(request, parsed.data, pre, routeContext)
       return finish(meta, finalize(response, options.limit ?? DEFAULT_LIMIT))
     } catch (error) {
       if (error instanceof DOMException && error.name === 'TimeoutError') {
@@ -210,21 +212,22 @@ export function withJsonGuard<T>(
 
 type GetHandler = (
   request: NextRequest,
-  context: GuardContext
+  context: GuardContext,
+  routeContext?: unknown
 ) => Promise<Response>
 
 export function withGetGuard(
   options: BaseGuardOptions,
   handler: GetHandler
-): (request: NextRequest) => Promise<Response> {
-  return async (request: NextRequest) => {
+): (request: NextRequest, routeContext?: unknown) => Promise<Response> {
+  return async (request: NextRequest, routeContext?: unknown) => {
     const meta = startRequest(request, options.scope)
     const pre = await preflight(request, options)
     if (pre instanceof Response) return finish(meta, pre)
     meta.session = pre.session
 
     try {
-      const response = await handler(request, pre)
+      const response = await handler(request, pre, routeContext)
       return finish(meta, finalize(response, options.limit ?? DEFAULT_LIMIT))
     } catch (error) {
       return finish(meta, await logFailure(meta, error))
@@ -235,8 +238,8 @@ export function withGetGuard(
 export function withFormGuard(
   options: FormGuardOptions,
   handler: FormHandler
-): (request: NextRequest) => Promise<Response> {
-  return async (request: NextRequest) => {
+): (request: NextRequest, routeContext?: unknown) => Promise<Response> {
+  return async (request: NextRequest, routeContext?: unknown) => {
     const meta = startRequest(request, options.scope)
     const pre = await preflight(request, options)
     if (pre instanceof Response) return finish(meta, pre)
@@ -255,7 +258,7 @@ export function withFormGuard(
       }
 
       const formData = await request.formData()
-      const response = await handler(request, formData, pre)
+      const response = await handler(request, formData, pre, routeContext)
       return finish(meta, finalize(response, options.limit ?? DEFAULT_LIMIT))
     } catch (error) {
       if (error instanceof DOMException && error.name === 'TimeoutError') {
