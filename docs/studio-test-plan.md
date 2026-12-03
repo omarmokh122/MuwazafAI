@@ -143,7 +143,7 @@ Exit criteria: zero open S1/S2, ≤ 3 open S3 with documented workarounds, CI gr
 | T8.4 | Workflow save >256 KB / canvas >128 KB | `413` |
 | T8.5 | Wrong `Content-Type` | `415` |
 | T8.6 | XSS probe in note text / workflow name (`<img src=x onerror=...>`) | Rendered inert (escaped), never executed |
-| T8.7 | Removed demo route | `POST /api/auth/demo` returns `404`; no demo button on `/login` or `/signup` |
+| T8.7 | Demo sign-in (temporarily restored) | `POST /api/auth/demo` returns `200` and sets an HttpOnly `muwaazaf_demo_session` cookie (24 h, HMAC-signed); demo button exists on `/login` only; demo is non-admin — `/admin` and `/studio` redirect to `/dashboard` |
 | T8.7b | Non-admin opens `/studio` or `/admin` | 307 redirect to `/dashboard`; `/api/admin/agents` returns `403` |
 | T8.8 | SSE response headers | `no-store`, `X-Accel-Buffering: no`, no `Connection` header |
 | T8.9 | Unauthenticated `/studio*` page load | 307 to `/login?redirect=…` |
@@ -214,7 +214,7 @@ Exit criteria: zero open S1/S2, ≤ 3 open S3 with documented workarounds, CI gr
 - [ ] Sidebar links all resolve; active state correct on nested routes (`/studio/notes`, `/studio/runs`).
 - [ ] Header search finds tools by English **and** Arabic labels; unknown queries show the inline "no match" hint.
 - [ ] Sign out from header and sidebar returns to `/login`.
-- [ ] Demo sign-in removed: `/login` and `/signup` show Google/Apple only; `/api/auth/demo` returns 404.
+- [ ] Demo sign-in (temporary): `/login` shows the interactive demo button; `/api/auth/demo` sets the signed cookie; demo cannot open `/admin` or `/studio`.
 - [ ] Existing pages (tracker, scout, interview-prep, skillsets, application, rights, benchmark, resources, profile) load, and their forms still submit after the shell change.
 - [ ] CSP: no new console errors on any page (aurora/grid are pure CSS, hero image is same-origin).
 
@@ -251,7 +251,7 @@ JAR=$(mktemp)
 
 # Auth guards
 curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/studio/catalog"            # expect 401
-curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/auth/demo"         # expect 404 (demo removed)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/auth/demo"         # expect 200 (demo temporarily restored)
 # Sign in with the test account in a browser, then export the cookie jar as $JAR.
 
 # Catalog + persistence

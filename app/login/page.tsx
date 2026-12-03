@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowRight, Loader2 } from 'lucide-react'
+import { ArrowRight, Loader2, PlayCircle } from 'lucide-react'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { OAuthButtons } from '@/components/auth/oauth-buttons'
 import { PasswordField } from '@/components/auth/password-field'
@@ -32,6 +32,7 @@ function LoginForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [isDemoLoading, setIsDemoLoading] = useState(false)
 
   const displayedError = error || queryError
 
@@ -48,7 +49,7 @@ function LoginForm() {
 
     const supabase = createClient()
     if (!supabase) {
-      setError('Account sign-in is not configured in this environment.')
+      setError('Account sign-in is not configured in this environment. Use the interactive demo below.')
       return
     }
 
@@ -82,6 +83,36 @@ function LoginForm() {
     }
   }
 
+  const handleDemo = async () => {
+    setError('')
+    setIsDemoLoading(true)
+
+    try {
+      const response = await fetch('/api/auth/demo', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        setError(
+          response.status === 429
+            ? 'Too many demo sessions from this network. Please try again later.'
+            : data.error || 'Demo mode is unavailable right now.'
+        )
+        return
+      }
+
+      window.location.assign(redirectTo)
+    } catch {
+      setError('Could not start the demo. Please try again.')
+    } finally {
+      setIsDemoLoading(false)
+    }
+  }
+
   return (
     <AuthShell
       eyebrow="Welcome back"
@@ -93,15 +124,38 @@ function LoginForm() {
         'Signed sessions and encrypted transport by default',
       ]}
       footer={
-        <p className="text-center text-[13px] text-el-dark-gray">
-          New to Muwaazaf?{' '}
-          <Link
-            href="/signup"
-            className="font-semibold text-el-black underline-offset-4 hover:underline"
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.18em] text-el-warm-gray">
+            <span className="h-px flex-1 bg-el-border-light" />
+            or
+            <span className="h-px flex-1 bg-el-border-light" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleDemo}
+            disabled={isDemoLoading || isLoading}
+            className="h-12 w-full rounded-xl border-el-border-light bg-el-near-white text-[14px] font-medium text-el-black shadow-none hover:bg-el-light-gray"
           >
-            Create an account
-          </Link>
-        </p>
+            {isDemoLoading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <PlayCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+            )}
+            {isDemoLoading ? 'Starting demo…' : 'Explore the interactive demo'}
+          </Button>
+
+          <p className="text-center text-[13px] text-el-dark-gray">
+            New to Muwaazaf?{' '}
+            <Link
+              href="/signup"
+              className="font-semibold text-el-black underline-offset-4 hover:underline"
+            >
+              Create an account
+            </Link>
+          </p>
+        </div>
       }
     >
       <form onSubmit={handleLogin} noValidate className="space-y-5">
@@ -125,7 +179,8 @@ function LoginForm() {
 
         {!authConfigured ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-800">
-            Account sign-in is not configured on this deployment yet.
+            Account sign-in is not configured on this deployment yet. The interactive demo is
+            fully available.
           </div>
         ) : null}
 
@@ -180,7 +235,7 @@ function LoginForm() {
 
         <Button
           type="submit"
-          disabled={isLoading || !authConfigured}
+          disabled={isLoading || isDemoLoading || !authConfigured}
           className="h-12 w-full rounded-xl bg-el-black text-[14px] font-semibold text-white shadow-none transition-colors hover:bg-el-dark-gray disabled:opacity-60"
         >
           {isLoading ? (

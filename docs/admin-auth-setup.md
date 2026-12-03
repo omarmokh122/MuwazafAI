@@ -169,8 +169,11 @@ Redeploy after any change.
 
 ## 8. Verification checklist
 
-- [ ] `/signup` and `/login` show Google/Apple buttons; no demo button anywhere.
-- [ ] `POST /api/auth/demo` returns 404.
+- [ ] `/signup` shows Google/Apple buttons; `/login` shows Google/Apple plus the temporary
+      interactive demo button.
+- [ ] `POST /api/auth/demo` returns 200 and sets an HttpOnly signed demo cookie
+      (`muwaazaf_demo_session`, 24 h). Demo sessions are non-admin: `/admin` and `/studio`
+      redirect to `/dashboard`. Remove demo mode before general availability.
 - [ ] User account: `/admin` redirects to `/dashboard`; `/studio` redirects to `/dashboard`.
 - [ ] User account: `/interview-avatar` starts a spoken interview, mic capture works,
       "Finish & get score" returns an evaluation.

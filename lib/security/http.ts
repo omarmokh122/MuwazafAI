@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { DEMO_COOKIE, IS_PROD, LEGACY_DEMO_COOKIE } from './constants'
+import { IS_PROD, LEGACY_DEMO_COOKIE } from './constants'
 
 export const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
@@ -60,7 +60,8 @@ export function applySecurityHeaders<T extends Response>(
   }
 
   if (response instanceof NextResponse) {
-    for (const name of [DEMO_COOKIE, LEGACY_DEMO_COOKIE]) {
+    // Clear only the pre-v1 demo cookie; the signed demo session must survive.
+    for (const name of [LEGACY_DEMO_COOKIE]) {
       response.cookies.set(name, '', {
         path: '/',
         maxAge: 0,

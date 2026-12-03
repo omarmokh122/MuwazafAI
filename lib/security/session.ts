@@ -1,5 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import type { NextRequest } from 'next/server'
+import { DEMO_COOKIE } from './constants'
+import { verifyDemoToken } from './demo-session'
 
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -14,6 +16,9 @@ export type RequestSession = {
 }
 
 export async function getRequestSession(request: NextRequest): Promise<RequestSession | null> {
+  const isDemo = await verifyDemoToken(request.cookies.get(DEMO_COOKIE)?.value)
+  if (isDemo) return { demo: true }
+
   if (!isSupabaseConfigured()) return null
 
   try {
