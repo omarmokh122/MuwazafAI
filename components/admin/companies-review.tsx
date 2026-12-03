@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Building2, Check, Loader2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { CompanyRecord } from '@/lib/jobs/types'
@@ -19,25 +19,30 @@ export function CompaniesReview() {
   const [error, setError] = useState('')
   const [reviewing, setReviewing] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch('/api/admin/companies', { credentials: 'same-origin' })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        setError(data.error || 'Could not load company profiles.')
-        return
-      }
-      setCompanies((data.companies ?? []) as AdminCompany[])
-    } catch {
-      setError('Could not load company profiles.')
-    } finally {
-      setIsLoading(false)
+  useEffect(() => {
+    let cancelled = false
+
+    fetch('/api/admin/companies', { credentials: 'same-origin' })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}))
+        if (cancelled) return
+        if (!response.ok) {
+          setError(data.error || 'Could not load company profiles.')
+          return
+        }
+        setCompanies((data.companies ?? []) as AdminCompany[])
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load company profiles.')
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   const review = async (companyId: string, action: 'approve' | 'reject') => {
     setReviewing(companyId)
