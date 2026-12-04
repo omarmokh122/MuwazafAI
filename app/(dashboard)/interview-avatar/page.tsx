@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import {
   ArrowLeft,
+  Camera,
+  CameraOff,
   CheckCircle2,
   Loader2,
   Mic,
@@ -19,6 +20,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/components/providers/language-provider'
 import { useUserProfile } from '@/lib/store/user-profile'
+import { LiveAvatar } from '@/components/avatar/live-avatar'
+import { MicMeter } from '@/components/avatar/mic-meter'
 import type { AvatarEvaluation } from '@/lib/avatar/schemas'
 
 type Role = 'interviewer' | 'candidate'
@@ -85,6 +88,9 @@ const COPY = {
     micOff: 'Stop recording',
     mute: 'Mute voice',
     unmute: 'Unmute voice',
+    cameraOn: 'Turn camera on',
+    cameraOff: 'Turn camera off',
+    cameraDenied: 'Camera access was denied. Allow it in your browser to show yourself during the interview.',
     voiceNote:
       'Voice input uses your browser speech engine. If it is unavailable, type your answer instead.',
     micDenied: 'Microphone access was denied. Allow it in your browser, or type your answer.',
@@ -124,6 +130,9 @@ const COPY = {
     micOff: 'إيقاف التسجيل',
     mute: 'كتم الصوت',
     unmute: 'تشغيل الصوت',
+    cameraOn: 'تشغيل الكاميرا',
+    cameraOff: 'إيقاف الكاميرا',
+    cameraDenied: 'تم رفض الوصول إلى الكاميرا. اسمح به من المتصفح لإظهار نفسك أثناء المقابلة.',
     voiceNote:
       'يعتمد الإدخال الصوتي على محرّك المتصفح. إن لم يتوفر، اكتب إجابتك بدلًا من ذلك.',
     micDenied: 'تم رفض الوصول إلى الميكروفون. اسمح به من المتصفح أو اكتب إجابتك.',
@@ -156,10 +165,14 @@ export default function InterviewAvatarPage() {
   const [error, setError] = useState('')
   const [muted, setMuted] = useState(false)
   const [micActive, setMicActive] = useState(false)
+  const [cameraOn, setCameraOn] = useState(false)
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const mutedRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
+  const cameraStreamRef = useRef<MediaStream | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const micLevelRef = useRef(0)
 
   useEffect(() => {
     mutedRef.current = muted
@@ -168,11 +181,45 @@ export default function InterviewAvatarPage() {
   useEffect(() => {
     return () => {
       recognitionRef.current?.abort()
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
+      cameraStreamRef.current = null
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel()
       }
     }
   }, [])
+
+  useEffect(() => {
+    if (cameraOn && videoRef.current && cameraStreamRef.current) {
+      videoRef.current.srcObject = cameraStreamRef.current
+    }
+  }, [cameraOn])
+
+  function stopCamera() {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
+    cameraStreamRef.current = null
+    if (videoRef.current) videoRef.current.srcObject = null
+    setCameraOn(false)
+  }
+
+  async function toggleCamera() {
+    if (cameraOn) {
+      stopCamera()
+      return
+    }
+    setError('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: false,
+      })
+      cameraStreamRef.current = stream
+      if (videoRef.current) videoRef.current.srcObject = stream
+      setCameraOn(true)
+    } catch {
+      setError(copy.cameraDenied)
+    }
+  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -412,18 +459,21 @@ export default function InterviewAvatarPage() {
 
       <div className="grid gap-4 lg:grid-cols-5">
         <section className="space-y-3 lg:col-span-2">
-          <div className="relative overflow-hidden rounded-2xl bg-[#0b0b0c] text-white shadow-el-card">
+          <div className="relative overflow-hidden rounded-2xl bg-[#0e0e15] text-white shadow-el-card">
             <div className="relative aspect-[4/5] w-full">
-              <Image
-                src="/images/interview-avatar.jpg"
-                alt={copy.title}
-                width={1024}
-                height={1280}
-                priority
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-[#0b0b0c]/10 to-transparent" />
-              {status === 'speaking' ? (
+              <LiveAvatar status={status} levelRef={micLevelRef} />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-transparent to-transparent" />
+
+              {micActive ? (
+                <span className="absolute start-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-70" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-red-400" />
+                  </span>
+                  {copy.listening}
+                  <MicMeter active={micActive} levelRef={micLevelRef} />
+                </span>
+              ) : status === 'speaking' ? (
                 <span className="absolute start-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
@@ -432,6 +482,19 @@ export default function InterviewAvatarPage() {
                   {copy.speaking}
                 </span>
               ) : null}
+
+              {cameraOn ? (
+                <div className="absolute end-3 top-3 h-28 w-20 overflow-hidden rounded-xl border border-white/20 bg-black/40 shadow-lg">
+                  <video
+                    ref={videoRef}
+                    muted
+                    autoPlay
+                    playsInline
+                    className="h-full w-full -scale-x-100 object-cover"
+                  />
+                </div>
+              ) : null}
+
               <div className="absolute inset-x-0 bottom-0 p-5">
                 <p className="text-[16px] font-semibold">{agent?.name ?? 'Nadia — AI Interviewer'}</p>
                 <p className="mt-0.5 text-[12px] leading-relaxed text-white/60">
@@ -503,6 +566,19 @@ export default function InterviewAvatarPage() {
                     <Volume2 className="me-1.5 h-4 w-4" aria-hidden="true" />
                   )}
                   {muted ? copy.unmute : copy.mute}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={toggleCamera}
+                  className="h-9 rounded-xl border-el-border-light bg-white px-3 text-[12px] font-medium text-el-black shadow-none hover:bg-el-near-white"
+                >
+                  {cameraOn ? (
+                    <CameraOff className="me-1.5 h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Camera className="me-1.5 h-4 w-4" aria-hidden="true" />
+                  )}
+                  {cameraOn ? copy.cameraOff : copy.cameraOn}
                 </Button>
                 <Button
                   type="button"
