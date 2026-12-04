@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ArrowRight, ClipboardList, Sparkles, Target } from 'lucide-react'
-import { listAllReports } from '@/lib/interviews/store'
+import { listAllReports, summarizeReports } from '@/lib/interviews/store'
 import type { InterviewReport } from '@/lib/interviews/types'
 
 export const dynamic = 'force-dynamic'
@@ -34,15 +34,10 @@ export default async function AdminInterviewsPage() {
     setupNeeded = true
   }
 
-  const average =
-    reports.length > 0
-      ? Math.round(reports.reduce((sum, report) => sum + report.score, 0) / reports.length)
-      : null
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1_000
-  const last7 = reports.filter((report) => new Date(report.createdAt).getTime() >= weekAgo).length
+  const { total, average, last7 } = summarizeReports(reports)
 
   const stats = [
-    { label: 'Reports', value: reports.length, icon: ClipboardList },
+    { label: 'Reports', value: total, icon: ClipboardList },
     { label: 'Average score', value: average ?? '—', icon: Target },
     { label: 'Last 7 days', value: last7, icon: Sparkles },
   ]

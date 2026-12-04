@@ -281,8 +281,19 @@ export type InterviewStats = {
   last7: number
 }
 
-export async function readInterviewStats(): Promise<InterviewStats | null> {
-  const service = createServiceClient()
+export function summarizeReports(reports: InterviewReport[]): InterviewStats {
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1_000
+  return {
+    total: reports.length,
+    average:
+      reports.length > 0
+        ? Math.round(reports.reduce((sum, report) => sum + report.score, 0) / reports.length)
+        : null,
+    last7: reports.filter((report) => new Date(report.createdAt).getTime() >= weekAgo).length,
+  }
+}
+
+export async function readInterviewStats(): Promise<InterviewStats | null> {  const service = createServiceClient()
   if (!service) return null
 
   try {
