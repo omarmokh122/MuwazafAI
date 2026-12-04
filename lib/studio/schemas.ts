@@ -5,7 +5,7 @@ const text = (max: number, min = 1) => z.string().trim().min(min).max(max)
 export const studioNodeSchema = z
   .object({
     id: text(80),
-    kind: z.enum(['input', 'agent', 'tool', 'note', 'output']),
+    kind: z.enum(['input', 'agent', 'tool', 'http', 'note', 'output']),
     title: text(120),
     x: z.number().min(-20_000).max(20_000),
     y: z.number().min(-20_000).max(20_000),
@@ -15,6 +15,10 @@ export const studioNodeSchema = z
         tools: z.array(text(60)).max(10).optional(),
         toolId: z.string().trim().max(60).optional(),
         toolArgs: z.string().max(8_000).optional(),
+        method: z.string().trim().max(10).optional(),
+        url: z.string().trim().max(1_000).optional(),
+        headers: z.string().max(4_000).optional(),
+        requestBody: z.string().max(8_000).optional(),
         body: z.string().max(8_000).optional(),
         color: z.string().trim().max(20).optional(),
         attach: z.boolean().optional(),

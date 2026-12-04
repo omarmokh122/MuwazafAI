@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, Building2, Clock, MapPin, Wallet } from 'lucide-react'
+import { ArrowLeft, Building2, Clock, MapPin, Mic, Wallet } from 'lucide-react'
 import { DEMO_COOKIE } from '@/lib/security/constants'
 import { verifyDemoToken } from '@/lib/security/demo-session'
 import { createClient } from '@/lib/supabase/server'
@@ -185,6 +185,23 @@ export default async function JobDetailPage({
                 demo={demo}
               />
             </div>
+          </section>
+
+          <section className="rounded-2xl bg-white p-5 shadow-el-card ring-1 ring-black/[0.03]">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-el-black">
+              <Mic className="h-4 w-4" aria-hidden="true" />
+              Practice the interview
+            </h2>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-el-warm-gray">
+              Nadia will interview you against this job description, score each round, and save the
+              report to your history.
+            </p>
+            <Link
+              href={`/interview-avatar?job=${detail.job.id}`}
+              className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-xl bg-el-black px-4 text-[12.5px] font-semibold text-white hover:bg-el-dark-gray"
+            >
+              Start a JD-based interview
+            </Link>
           </section>
 
           <section className="rounded-2xl border border-el-border-light bg-white p-3 text-[12px] text-el-warm-gray">

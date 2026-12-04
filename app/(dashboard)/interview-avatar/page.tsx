@@ -7,6 +7,8 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  ClipboardList,
+  FileText,
   Loader2,
   Mic,
   MicOff,
@@ -22,6 +24,8 @@ import { useI18n } from '@/components/providers/language-provider'
 import { useUserProfile } from '@/lib/store/user-profile'
 import { LiveAvatar } from '@/components/avatar/live-avatar'
 import { MicMeter } from '@/components/avatar/mic-meter'
+import { jobToDescription, readJobParam } from '@/lib/jobs/format'
+import type { JobRecord } from '@/lib/jobs/types'
 import type { AvatarEvaluation } from '@/lib/avatar/schemas'
 
 type Role = 'interviewer' | 'candidate'
@@ -71,6 +75,18 @@ const COPY = {
       'A real conversation, spoken aloud. Answer naturally — your interviewer listens, follows up, and scores you at the end.',
     roleLabel: 'Role you are targeting',
     rolePlaceholder: 'e.g. Frontend Developer',
+    history: 'My interview reports',
+    jobLabel: 'Job description (optional)',
+    jobPlaceholder:
+      'Paste the role’s requirements, responsibilities, and skills. Nadia will build technical questions from this.',
+    jobHint: 'Nadia turns the requirements and skills into role-specific technical questions.',
+    jobAttached: 'Tailored to',
+    clearJob: 'Clear',
+    criteria: 'Score breakdown',
+    saved: 'Saved to your reports',
+    openReport: 'Open report',
+    saveFailed:
+      'The score is ready, but the report could not be saved. Apply supabase/migrations/0003_interview_reports.sql and try again.',
     start: 'Start interview',
     starting: 'Connecting…',
     listening: 'Listening',
@@ -113,6 +129,18 @@ const COPY = {
       'محادثة حقيقية بصوت مسموع. أجب بطبيعتك — المدربة تسمعك وتتابع معك وتقيّمك في النهاية.',
     roleLabel: 'الوظيفة المستهدفة',
     rolePlaceholder: 'مثال: مطوّر واجهات أمامية',
+    history: 'تقارير مقابلاتي',
+    jobLabel: 'وصف الوظيفة (اختياري)',
+    jobPlaceholder:
+      'الصق متطلبات الوظيفة ومسؤولياتها ومهاراتها. ستبني نادية أسئلة تقنية من هذا الوصف.',
+    jobHint: 'تحوّل نادية المتطلبات والمهارات إلى أسئلة تقنية خاصة بالوظيفة.',
+    jobAttached: 'مخصصة لـ',
+    clearJob: 'مسح',
+    criteria: 'تفصيل الدرجات',
+    saved: 'تم الحفظ في تقاريرك',
+    openReport: 'افتح التقرير',
+    saveFailed:
+      'النتيجة جاهزة لكن تعذّر حفظ التقرير. طبّق ملف الترحيل 0003 ثم حاول مجددًا.',
     start: 'ابدأ المقابلة',
     starting: 'جارٍ الاتصال…',
     listening: 'أستمع',
@@ -166,6 +194,12 @@ export default function InterviewAvatarPage() {
   const [muted, setMuted] = useState(false)
   const [micActive, setMicActive] = useState(false)
   const [cameraOn, setCameraOn] = useState(false)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const [jobTitle, setJobTitle] = useState<string | null>(null)
+  const [companyName, setCompanyName] = useState<string | null>(null)
+  const [jobDescription, setJobDescription] = useState('')
+  const [savedReport, setSavedReport] = useState<{ id: string; createdAt: string } | null>(null)
+  const [saveWarning, setSaveWarning] = useState('')
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const mutedRef = useRef(false)
@@ -194,6 +228,40 @@ export default function InterviewAvatarPage() {
       videoRef.current.srcObject = cameraStreamRef.current
     }
   }, [cameraOn])
+
+  useEffect(() => {
+    const jobParam = readJobParam()
+    if (!jobParam) return
+    let cancelled = false
+    fetch(`/api/jobs/${jobParam}`, { credentials: 'same-origin' })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as {
+          job?: JobRecord
+          companyName?: string
+        }
+        if (cancelled || !response.ok || !data.job) return
+        setJobId(jobParam)
+        setJobTitle(data.job.title)
+        setCompanyName(data.companyName ?? null)
+        setRole((current) => current || data.job?.title || '')
+        setJobDescription(
+          (current) => current || jobToDescription(data.job as JobRecord, data.companyName)
+        )
+      })
+      .catch(() => {
+        // The interview still works without a prefilled job description.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  function clearJob() {
+    setJobId(null)
+    setJobTitle(null)
+    setCompanyName(null)
+    setJobDescription('')
+  }
 
   function stopCamera() {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
@@ -260,8 +328,16 @@ export default function InterviewAvatarPage() {
   async function callAgent(body: {
     mode: 'start' | 'reply' | 'evaluate'
     role?: string
+    jobId?: string
+    jobDescription?: string
     transcript?: Message[]
-  }): Promise<{ reply?: string; agent?: AgentMeta; evaluation?: AvatarEvaluation }> {
+  }): Promise<{
+    reply?: string
+    agent?: AgentMeta
+    evaluation?: AvatarEvaluation
+    saved?: { id: string; createdAt: string } | null
+    saveWarning?: string | null
+  }> {
     const response = await fetch('/api/agents/avatar', {
       method: 'POST',
       credentials: 'same-origin',
@@ -273,6 +349,8 @@ export default function InterviewAvatarPage() {
       reply?: string
       agent?: AgentMeta
       evaluation?: AvatarEvaluation
+      saved?: { id: string; createdAt: string } | null
+      saveWarning?: string | null
       error?: string
     }
 
@@ -288,11 +366,18 @@ export default function InterviewAvatarPage() {
     setMessages([])
     setAnswer('')
     setInterim('')
+    setSavedReport(null)
+    setSaveWarning('')
     setStatus('starting')
     stopSpeaking()
 
     try {
-      const data = await callAgent({ mode: 'start', role: role.trim() || undefined })
+      const data = await callAgent({
+        mode: 'start',
+        role: role.trim() || undefined,
+        jobId: jobId ?? undefined,
+        jobDescription: jobDescription.trim() || undefined,
+      })
       if (!data.reply || !data.agent) throw new Error(copy.error)
       setAgent(data.agent)
       setMessages([{ role: 'interviewer', text: data.reply }])
@@ -382,7 +467,13 @@ export default function InterviewAvatarPage() {
     setStatus('thinking')
 
     try {
-      const data = await callAgent({ mode: 'reply', role: role.trim() || undefined, transcript: nextMessages })
+      const data = await callAgent({
+        mode: 'reply',
+        role: role.trim() || undefined,
+        jobId: jobId ?? undefined,
+        jobDescription: jobDescription.trim() || undefined,
+        transcript: nextMessages,
+      })
       if (!data.reply) throw new Error(copy.error)
       setMessages([...nextMessages, { role: 'interviewer', text: data.reply }])
       setStatus('idle')
@@ -399,15 +490,21 @@ export default function InterviewAvatarPage() {
     stopSpeaking()
     setError('')
     setStatus('evaluating')
+    setSavedReport(null)
+    setSaveWarning('')
 
     try {
       const data = await callAgent({
         mode: 'evaluate',
         role: role.trim() || undefined,
+        jobId: jobId ?? undefined,
+        jobDescription: jobDescription.trim() || undefined,
         transcript: messages,
       })
       if (!data.evaluation) throw new Error(copy.error)
       setEvaluation(data.evaluation)
+      setSavedReport(data.saved ?? null)
+      if (!data.saved) setSaveWarning(copy.saveFailed)
       setStatus('done')
     } catch (caught) {
       setStatus('idle')
@@ -451,10 +548,19 @@ export default function InterviewAvatarPage() {
             {copy.subtitle}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-medium text-emerald-700">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          {statusLabel}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/interviews"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[11.5px] font-medium text-el-dark-gray shadow-el-card ring-1 ring-black/[0.03] hover:text-el-black"
+          >
+            <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+            {copy.history}
+          </Link>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-medium text-emerald-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            {statusLabel}
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
@@ -518,6 +624,44 @@ export default function InterviewAvatarPage() {
                   maxLength={120}
                   className="h-10 w-full rounded-xl border border-el-border-light bg-white px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-el-black/20"
                 />
+                {jobTitle ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-el-near-white px-3 py-2">
+                    <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-el-dark-gray">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-el-warm-gray" aria-hidden="true" />
+                      <span className="truncate">
+                        {copy.jobAttached} {jobTitle}
+                        {companyName ? ` · ${companyName}` : ''}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearJob}
+                      className="shrink-0 text-[11px] font-medium text-el-warm-gray hover:text-el-black"
+                    >
+                      {copy.clearJob}
+                    </button>
+                  </div>
+                ) : null}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="avatar-jd" className="text-[12px] font-medium text-el-dark-gray">
+                      {copy.jobLabel}
+                    </label>
+                    <span className="text-[10px] tabular-nums text-el-warm-gray">
+                      {jobDescription.length}/8000
+                    </span>
+                  </div>
+                  <textarea
+                    id="avatar-jd"
+                    rows={4}
+                    value={jobDescription}
+                    onChange={(event) => setJobDescription(event.target.value)}
+                    maxLength={8000}
+                    placeholder={copy.jobPlaceholder}
+                    className="w-full resize-none rounded-xl border border-el-border-light bg-white px-3 py-2 text-[12.5px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-el-black/20"
+                  />
+                  <p className="text-[10.5px] leading-relaxed text-el-warm-gray">{copy.jobHint}</p>
+                </div>
                 <Button
                   onClick={startInterview}
                   className="h-10 w-full rounded-xl bg-[#0b0b0c] text-[12.5px] font-semibold text-white shadow-none hover:bg-el-dark-gray"
@@ -621,6 +765,8 @@ export default function InterviewAvatarPage() {
                       setAnswer('')
                       setStatus('idle')
                       setError('')
+                      setSavedReport(null)
+                      setSaveWarning('')
                     }}
                     className="h-8 rounded-lg px-2.5 text-[11.5px] font-medium text-el-dark-gray hover:bg-el-near-white"
                   >
@@ -761,6 +907,51 @@ export default function InterviewAvatarPage() {
                     </ul>
                   </div>
                 </div>
+                {evaluation.criteria.length > 0 ? (
+                  <div className="mt-4 rounded-xl bg-white/70 p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+                      {copy.criteria}
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      {evaluation.criteria.map((criterion) => (
+                        <div key={criterion.label}>
+                          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                            <span className="font-medium text-el-black">{criterion.label}</span>
+                            <span className="tabular-nums text-el-dark-gray">
+                              {Math.round(criterion.score)}
+                            </span>
+                          </div>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-emerald-100">
+                            <div
+                              className="h-full rounded-full bg-emerald-500"
+                              style={{ width: `${Math.min(100, Math.max(0, criterion.score))}%` }}
+                            />
+                          </div>
+                          {criterion.note ? (
+                            <p className="mt-0.5 text-[10.5px] leading-relaxed text-el-warm-gray">
+                              {criterion.note}
+                            </p>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {savedReport ? (
+                  <Link
+                    href={`/interviews/${savedReport.id}`}
+                    className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-emerald-700 hover:text-emerald-800"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copy.saved} · {copy.openReport}
+                  </Link>
+                ) : saveWarning ? (
+                  <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] leading-relaxed text-amber-800">
+                    {copy.saveFailed}
+                  </p>
+                ) : null}
+
                 <Button
                   type="button"
                   onClick={() => {
@@ -769,6 +960,8 @@ export default function InterviewAvatarPage() {
                     setAgent(null)
                     setAnswer('')
                     setStatus('idle')
+                    setSavedReport(null)
+                    setSaveWarning('')
                   }}
                   className="mt-4 h-9 rounded-lg bg-[#0b0b0c] px-3.5 text-[12px] font-semibold text-white shadow-none hover:bg-el-dark-gray"
                 >

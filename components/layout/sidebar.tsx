@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import {
   Briefcase,
   Building2,
+  ClipboardList,
   FileSearch,
   FolderOpen,
   LayoutDashboard,
@@ -39,6 +40,7 @@ type NavLabelKey = keyof Pick<
   | 'skillsets'
   | 'interviewPrep'
   | 'interviewAvatar'
+  | 'interviews'
   | 'application'
   | 'resources'
   | 'laborRights'
@@ -78,6 +80,7 @@ const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
     key: 'prepare',
     items: [
       { key: 'interviewAvatar', href: '/interview-avatar', icon: Video, badge: true },
+      { key: 'interviews', href: '/interviews', icon: ClipboardList },
       { key: 'interviewPrep', href: '/interview-prep', icon: Target },
       { key: 'application', href: '/application', icon: Briefcase },
       { key: 'resources', href: '/resources', icon: FolderOpen },

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Bot, CircleDot, FileText, Wrench, Flag, X } from 'lucide-react'
+import { Bot, CircleDot, FileText, Wrench, Flag, Globe, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { StudioEdge, StudioNode, StudioNodeKind } from '@/lib/studio/types'
 
@@ -17,12 +17,17 @@ const KIND_STYLES: Record<
   input: { icon: CircleDot, chip: 'bg-[#e8f0fb] text-[#1d4f91]', accent: '#1d4f91', label: 'Input' },
   agent: { icon: Bot, chip: 'bg-[#f0eafc] text-[#5b2d91]', accent: '#5b2d91', label: 'Agent' },
   tool: { icon: Wrench, chip: 'bg-[#fdf1e4] text-[#8a4b0f]', accent: '#8a4b0f', label: 'Tool' },
+  http: { icon: Globe, chip: 'bg-[#e2f2f4] text-[#0f5c66]', accent: '#0f5c66', label: 'API' },
   note: { icon: FileText, chip: 'bg-[#e9f6ef] text-[#1d6b45]', accent: '#1d6b45', label: 'Note' },
   output: { icon: Flag, chip: 'bg-[#fdecec] text-[#8f1d1d]', accent: '#8f1d1d', label: 'Output' },
 }
 
 function preview(node: StudioNode): string {
   if (node.kind === 'tool') return node.config.toolId || 'No tool selected'
+  if (node.kind === 'http') {
+    const method = (node.config.method ?? 'GET').toUpperCase()
+    return node.config.url ? `${method} ${node.config.url}` : 'No API URL configured'
+  }
   if (node.kind === 'note') return node.config.body || 'Empty note'
   if (node.kind === 'output') return node.config.prompt || 'Final text from the agent'
   return node.config.prompt || 'No instructions yet'

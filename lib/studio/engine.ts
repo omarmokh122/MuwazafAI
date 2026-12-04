@@ -2,6 +2,7 @@ import type { FunctionDeclaration, Part } from '@google/generative-ai'
 import { getGenAI } from '@/lib/ai/gemini'
 import { PROMPT_INJECTION_DEFENSE, untrusted } from '@/lib/security/prompt'
 import { resolveModel, type ModelOverride, type ResolvedModel } from './models'
+import { describeHttpCall, runHttpNode } from './http-node'
 import { runTool, TOOLS, type StudioTool } from './tools'
 import type { RunEvent, StudioNode, StudioRun, StudioWorkflow } from './types'
 
@@ -478,6 +479,59 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
             detail,
           })
           if (outcome.ok) context.toolResults.push({ id: tool.id, result: detail })
+        }
+        emitter({
+          type: 'node_completed',
+          nodeId: current.id,
+          nodeTitle: current.title,
+          durationMs: Date.now() - nodeStarted,
+        })
+      } else if (current.kind === 'http') {
+        const method = (current.config.method ?? 'GET').toUpperCase()
+        const rawUrl = current.config.url?.trim() ?? ''
+        if (!rawUrl) {
+          emitter({
+            type: 'node_skipped',
+            nodeId: current.id,
+            nodeTitle: current.title,
+            message: 'No API URL configured for this node.',
+          })
+        } else {
+          emitter({
+            type: 'tool_call',
+            nodeId: current.id,
+            nodeTitle: current.title,
+            message: describeHttpCall(method, rawUrl),
+            detail: (current.config.requestBody ?? '').slice(0, 2_000),
+          })
+          const outcome = await runHttpNode(
+            current.config,
+            {
+              input: context.input,
+              last: context.lastText,
+              results: context.toolResults
+                .slice(-6)
+                .map((entry) => `[${entry.id}] ${entry.result}`)
+                .join('\n'),
+            },
+            signal
+          )
+          const detail = (outcome.body || outcome.error || '').slice(0, TOOL_CONTEXT_CHARS)
+          emitter({
+            type: 'tool_result',
+            nodeId: current.id,
+            nodeTitle: current.title,
+            durationMs: Date.now() - nodeStarted,
+            message: outcome.status ? `HTTP ${outcome.status}` : 'API request failed',
+            detail,
+          })
+          context.toolResults.push({
+            id: current.title,
+            result: detail || 'Empty response body.',
+          })
+          if (outcome.ok && outcome.body) {
+            context.lastText = outcome.body.slice(0, MAX_OUTPUT_CHARS)
+          }
         }
         emitter({
           type: 'node_completed',

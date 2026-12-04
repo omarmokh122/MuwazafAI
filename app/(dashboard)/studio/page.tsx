@@ -6,6 +6,7 @@ import {
   CircleDot,
   FileText,
   Flag,
+  Globe,
   Loader2,
   Play,
   Plus,
@@ -32,6 +33,7 @@ const PALETTE: Array<{ kind: StudioNodeKind; label: string; icon: typeof Bot }> 
   { kind: 'input', label: 'Input', icon: CircleDot },
   { kind: 'agent', label: 'Agent', icon: Bot },
   { kind: 'tool', label: 'Tool', icon: Wrench },
+  { kind: 'http', label: 'API', icon: Globe },
   { kind: 'note', label: 'Note', icon: FileText },
   { kind: 'output', label: 'Output', icon: Flag },
 ]
@@ -144,7 +146,12 @@ export default function StudioPage() {
       title: PALETTE.find((item) => item.kind === kind)?.label ?? 'Node',
       x: 40 + (count % 4) * 40,
       y: 340 + Math.floor(count / 4) * 30,
-      config: kind === 'agent' ? { tools: [], temperature: 0.5 } : {},
+      config:
+        kind === 'agent'
+          ? { tools: [], temperature: 0.5 }
+          : kind === 'http'
+            ? { method: 'GET' }
+            : {},
     }
     patchActive((workflow) => ({ ...workflow, nodes: [...workflow.nodes, node] }))
     setSelectedNodeId(node.id)

@@ -2,7 +2,17 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowLeft, Bot, Building2, LayoutDashboard, LogOut, Workflow } from 'lucide-react'
+import {
+  Activity,
+  ArrowLeft,
+  Bot,
+  Building2,
+  ClipboardList,
+  LayoutDashboard,
+  LogOut,
+  Users,
+  Workflow,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/ui/logo'
@@ -10,8 +20,11 @@ import { signOutEverywhere } from '@/lib/client/auth'
 
 const NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
-  { href: '/admin/agents', label: 'Agents', icon: Bot },
+  { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/companies', label: 'Companies', icon: Building2 },
+  { href: '/admin/interviews', label: 'Interviews', icon: ClipboardList },
+  { href: '/admin/agents', label: 'Agents', icon: Bot },
+  { href: '/admin/logs', label: 'Activity', icon: Activity },
   { href: '/studio', label: 'Agent Studio', icon: Workflow },
 ]
 
@@ -85,8 +98,11 @@ export function AdminShell({
           <div className="flex items-center gap-2 md:hidden">
             <span className="text-[14px] font-semibold">Muwaazaf Admin</span>
           </div>
-          <nav className="flex items-center gap-1 md:hidden" aria-label="Admin mobile">
-            {NAV.slice(0, 2).map((item) => (
+          <nav
+            className="flex max-w-full items-center gap-1 overflow-x-auto md:hidden"
+            aria-label="Admin mobile"
+          >
+            {NAV.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

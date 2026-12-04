@@ -165,6 +165,67 @@ export function NodeInspector({
         </>
       )}
 
+      {node.kind === 'http' && (
+        <>
+          <div className="grid grid-cols-[104px_1fr] gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="http-method">Method</Label>
+              <select
+                id="http-method"
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-[13px]"
+                value={node.config.method ?? 'GET'}
+                onChange={(event) => onChange({ method: event.target.value })}
+              >
+                {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((method) => (
+                  <option key={method} value={method}>
+                    {method}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="http-url">API URL</Label>
+              <Input
+                id="http-url"
+                value={node.config.url ?? ''}
+                maxLength={1000}
+                placeholder="https://api.example.com/v1/search"
+                onChange={(event) => onChange({ url: event.target.value })}
+              />
+            </div>
+          </div>
+          <p className="text-[11px] leading-snug text-el-warm-gray">
+            Use {'{{input}}'}, {'{{last}}'}, or {'{{results}}'} to pass the run input, the previous
+            agent reply, or tool output into the URL, headers, and body. Private/local addresses are
+            blocked.
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="http-headers">Headers (JSON)</Label>
+            <Textarea
+              id="http-headers"
+              rows={3}
+              className="font-mono text-[12px]"
+              value={node.config.headers ?? ''}
+              maxLength={4000}
+              placeholder='{"Authorization":"Bearer {{results}}"}'
+              onChange={(event) => onChange({ headers: event.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="http-body">Request body</Label>
+            <Textarea
+              id="http-body"
+              rows={4}
+              className="font-mono text-[12px]"
+              value={node.config.requestBody ?? ''}
+              maxLength={8000}
+              placeholder='{"query":"{{input}}"}'
+              onChange={(event) => onChange({ requestBody: event.target.value })}
+            />
+          </div>
+        </>
+      )}
+
       {node.kind === 'note' && (
         <>
           <div className="space-y-1.5">

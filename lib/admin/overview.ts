@@ -1,5 +1,6 @@
 import { loadAgentConfig, readAvatarStats, type AvatarStats } from '@/lib/agents/store'
 import type { AgentConfig } from '@/lib/agents/types'
+import { readInterviewStats } from '@/lib/interviews/store'
 import { readStudioRunStats } from '@/lib/studio/store'
 import { createServiceClient, isServiceConfigured } from '@/lib/supabase/admin'
 
@@ -15,6 +16,7 @@ export type AdminOverview = {
   agent: AgentConfig
   studio: { runs: number; failed: number }
   avatar: AvatarStats
+  interviews: { total: number; average: number | null; last7: number } | null
   users: { total: number | null; recent: AdminUserSummary[] }
   services: {
     gemini: boolean
@@ -31,10 +33,11 @@ function providerOf(user: { app_metadata?: Record<string, unknown>; identities?:
 }
 
 export async function getAdminOverview(): Promise<AdminOverview> {
-  const [agent, studio, avatar] = await Promise.all([
+  const [agent, studio, avatar, interviews] = await Promise.all([
     loadAgentConfig(),
     readStudioRunStats(),
     readAvatarStats(),
+    readInterviewStats(),
   ])
 
   let total: number | null = null
@@ -67,6 +70,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     agent,
     studio,
     avatar,
+    interviews,
     users: { total, recent },
     services: {
       gemini: Boolean(process.env.GEMINI_API_KEY),

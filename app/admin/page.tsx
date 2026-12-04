@@ -6,7 +6,7 @@ import {
   Building2,
   CheckCircle2,
   CircleDashed,
-  Database,
+  ClipboardList,
   Sparkles,
   Users,
   Workflow,
@@ -41,7 +41,7 @@ function ServiceRow({ label, ok }: { label: string; ok: boolean }) {
 
 export default async function AdminOverviewPage() {
   const overview = await getAdminOverview()
-  const { agent, studio, avatar, users, services } = overview
+  const { agent, studio, avatar, interviews, users, services } = overview
 
   const stats = [
     {
@@ -49,6 +49,14 @@ export default async function AdminOverviewPage() {
       value: users.total === null ? '—' : String(users.total),
       hint: users.total === null ? 'Needs service role key' : 'Registered users',
       icon: Users,
+    },
+    {
+      label: 'Interview reports',
+      value: interviews ? String(interviews.total) : '—',
+      hint: interviews
+        ? `${interviews.average === null ? 'No scores yet' : `${interviews.average}/100 average`} · ${interviews.last7} this week`
+        : 'Apply migration 0003',
+      icon: ClipboardList,
     },
     {
       label: 'Studio runs',
@@ -63,12 +71,6 @@ export default async function AdminOverviewPage() {
         ? `${avatar.starts} sessions · ${avatar.turns} turns`
         : 'Interview avatar disabled',
       icon: Bot,
-    },
-    {
-      label: 'Persistence',
-      value: services.upstash ? 'Redis' : 'Memory',
-      hint: services.upstash ? 'Upstash connected' : 'Ephemeral — configure Upstash',
-      icon: Database,
     },
   ]
 
@@ -98,6 +100,13 @@ export default async function AdminOverviewPage() {
           >
             <Building2 className="h-4 w-4" aria-hidden="true" />
             Review companies
+          </Link>
+          <Link
+            href="/admin/interviews"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.04] px-4 text-[12.5px] font-medium text-white hover:bg-white/10"
+          >
+            <ClipboardList className="h-4 w-4" aria-hidden="true" />
+            Interview reports
           </Link>
           <Link
             href="/studio"

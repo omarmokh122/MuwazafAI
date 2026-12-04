@@ -17,6 +17,7 @@ export const PROTECTED_ROUTES = [
   '/tracker',
   '/interview-prep',
   '/interview-avatar',
+  '/interviews',
   '/skillsets',
   '/jobs',
   '/company',

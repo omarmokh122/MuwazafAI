@@ -1,10 +1,14 @@
-export type StudioNodeKind = 'input' | 'agent' | 'tool' | 'note' | 'output'
+export type StudioNodeKind = 'input' | 'agent' | 'tool' | 'http' | 'note' | 'output'
 
 export type StudioNodeConfig = {
   prompt?: string
   tools?: string[]
   toolId?: string
   toolArgs?: string
+  method?: string
+  url?: string
+  headers?: string
+  requestBody?: string
   body?: string
   color?: string
   attach?: boolean

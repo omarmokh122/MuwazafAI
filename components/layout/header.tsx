@@ -32,6 +32,7 @@ type DestinationKey = keyof Pick<
   | 'skillsets'
   | 'interviewPrep'
   | 'interviewAvatar'
+  | 'interviews'
   | 'application'
   | 'resources'
   | 'laborRights'
@@ -46,6 +47,7 @@ const DESTINATIONS: Array<{ key: DestinationKey; href: string }> = [
   { key: 'tracker', href: '/tracker' },
   { key: 'scout', href: '/scout' },
   { key: 'interviewAvatar', href: '/interview-avatar' },
+  { key: 'interviews', href: '/interviews' },
   { key: 'interviewPrep', href: '/interview-prep' },
   { key: 'skillsets', href: '/skillsets' },
   { key: 'application', href: '/application' },
