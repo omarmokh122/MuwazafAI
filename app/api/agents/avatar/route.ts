@@ -1,6 +1,8 @@
 import { aiRequestOptions, getGenAI } from '@/lib/ai/gemini'
 import { aiErrorResponse } from '@/lib/ai/errors'
 import { bumpAvatarStats, loadAgentConfig } from '@/lib/agents/store'
+import { getInterviewerForJob } from '@/lib/company-interviewer/store'
+import { resolveInterviewerAgent } from '@/lib/company-interviewer/workflow'
 import {
   avatarEvaluationSchema,
   avatarTurnSchema,
@@ -27,8 +29,24 @@ function systemInstruction(
   persona: string,
   role: string,
   maxTurns: number,
-  jobDescription?: string | null
+  jobDescription?: string | null,
+  company?: { name: string; notes: string[] } | null
 ): string {
+  const companyBlock = company
+    ? `
+
+HIRING COMPANY:
+${untrusted('company_name', company.name)}
+${
+  company.notes.length
+    ? `\nCOMPANY INTERVIEW PLAYBOOK:\n${untrusted(
+        'company_playbook',
+        company.notes.join('\n---\n').slice(0, 4_000)
+      )}`
+    : ''
+}`
+    : ''
+
   const jobBlock = jobDescription
     ? `
 
@@ -49,8 +67,9 @@ INTERVIEW PLAN — JOB DESCRIPTION MODE:
 ROLE:
 ${untrusted('target_role', role)}
 
-PERSONA (configured by the platform administrator):
+PERSONA (configured by the ${company ? 'hiring company' : 'platform administrator'}):
 ${persona}
+${companyBlock}
 
 INTERVIEW RULES:
 - Stay in character. Speak naturally, as voice output will be read aloud.
@@ -96,11 +115,50 @@ export const POST = withJsonGuard(
     const role = data.role || 'the target role in the candidate profile'
     const jobDescription = data.jobDescription?.trim() || null
 
+    let interviewer = {
+      name: config.name,
+      tagline: config.tagline,
+      persona: config.persona,
+      temperature: undefined as number | undefined,
+      company: null as { name: string; notes: string[] } | null,
+    }
+
+    if (data.jobId) {
+      try {
+        const jobContext = await getInterviewerForJob(data.jobId)
+        if (jobContext?.interviewer?.enabled) {
+          const agent = resolveInterviewerAgent(jobContext.interviewer.workflow)
+          if (agent) {
+            interviewer = {
+              name: jobContext.interviewer.name || agent.name,
+              tagline: jobContext.interviewer.tagline || agent.tagline || config.tagline,
+              persona: agent.persona,
+              temperature: Math.min(1, Math.max(0, agent.temperature)),
+              company: { name: jobContext.companyName, notes: agent.notes },
+            }
+          }
+        }
+      } catch (error) {
+        await logEvent('warn', 'company_interviewer_resolve_failed', {
+          error: describeError(error),
+        })
+      }
+    }
+
     try {
       const genAI = getGenAI()
       const model = genAI.getGenerativeModel({
         model: MODEL,
-        systemInstruction: systemInstruction(config.persona, role, config.maxTurns, jobDescription),
+        systemInstruction: systemInstruction(
+          interviewer.persona,
+          role,
+          config.maxTurns,
+          jobDescription,
+          interviewer.company
+        ),
+        ...(typeof interviewer.temperature === 'number'
+          ? { generationConfig: { temperature: interviewer.temperature } }
+          : {}),
       })
 
       if (data.mode === 'start') {
@@ -120,8 +178,8 @@ export const POST = withJsonGuard(
         return json({
           reply: clampModelText(result.response.text(), 4000),
           agent: {
-            name: config.name,
-            tagline: config.tagline,
+            name: interviewer.name,
+            tagline: interviewer.tagline,
             language: config.language,
             voiceRate: config.voiceRate,
             maxTurns: config.maxTurns,
@@ -180,7 +238,7 @@ export const POST = withJsonGuard(
           roleTitle: role,
           jobId: data.jobId ?? null,
           jobDescription,
-          agentName: config.name,
+          agentName: interviewer.name,
           evaluation,
           transcript: data.transcript,
         })

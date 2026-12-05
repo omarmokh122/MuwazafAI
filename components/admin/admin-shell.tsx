@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Users,
+  Video,
   Workflow,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -22,6 +23,7 @@ const NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/companies', label: 'Companies', icon: Building2 },
+  { href: '/admin/interviewers', label: 'Interviewers', icon: Video },
   { href: '/admin/interviews', label: 'Interviews', icon: ClipboardList },
   { href: '/admin/agents', label: 'Agents', icon: Bot },
   { href: '/admin/logs', label: 'Activity', icon: Activity },

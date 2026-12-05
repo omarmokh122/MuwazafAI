@@ -23,7 +23,9 @@ Every path below works on both bases — swap the base URL.
 | JD interview | `/interview-avatar?job=<job-id>` | Same studio with role, company, and description pre-filled |
 | My interview reports | `/interviews` | Every completed round with score, verdict, and stats |
 | Report detail | `/interviews/<report-id>` | Criteria bars, strengths, transcript, practice again |
-| Agent Studio | `/studio` | Build and run agentic workflows with nodes |
+
+Candidates do not get Agent Studio. B2C practice uses the general Nadia interviewer; a practice
+round opened from a company role uses that company's assigned interviewer instead.
 
 ### Company portal
 
@@ -31,9 +33,12 @@ Every path below works on both bases — swap the base URL.
 | --- | --- | --- |
 | Company workspace | `/company` | Create the company profile and post/edit roles |
 | Applicants | `/company` → open a role | Review applicants, cover letters, and move hiring stages |
+| Interviewer studio | `/company/interviewer` | Review the assigned company workflow; edit its canvas and test-run it when the plan allows |
 
 Company accounts are normal accounts. One company profile per account. A company must be
-**approved by an admin** before its roles appear on `/jobs`.
+**approved by an admin** before its roles appear on `/jobs`. The platform assigns one Studio
+workflow to each company; the company owns its copy and candidates applying to that company's
+roles are interviewed with it.
 
 ### Admin / developer portal
 
@@ -44,6 +49,7 @@ Only accounts marked as admin can open these pages.
 | Control room | `/admin` | Accounts, interview stats, studio runs, service health |
 | Users | `/admin/users` | Account directory: search, role, provider, last sign-in |
 | Companies | `/admin/companies` | Approve or reject company profiles |
+| Interviewers | `/admin/interviewers` | Assign a Studio workflow per company, pause live interviews, enable company editing |
 | Interviews | `/admin/interviews` | Every saved interview report platform-wide |
 | Interview report | `/admin/interviews/<report-id>` | Read-only report with transcript (no practice button) |
 | Agents | `/admin/agents` | Edit Nadia's name, tagline, language, turn limit, enabled flag |
@@ -62,8 +68,9 @@ Run these files in order, pasting each full file into a new query and clicking *
 1. `supabase/migrations/0001_profiles_and_roles.sql` — profiles, roles, admin detection
 2. `supabase/migrations/0002_companies_jobs_applications.sql` — companies, jobs, applications
 3. `supabase/migrations/0003_interview_reports.sql` — interview reports
+4. `supabase/migrations/0004_company_interviewers.sql` — per-company interview workflows
 
-All three are idempotent. Migration details: `docs/admin-auth-setup.md` §2 and
+All four are idempotent. Migration details: `docs/admin-auth-setup.md` §2 and
 `docs/companies-jobs-setup.md` §1.
 
 Quick verification:
@@ -74,6 +81,7 @@ select count(*) from public.companies;
 select count(*) from public.jobs;
 select count(*) from public.applications;
 select count(*) from public.interview_reports;
+select count(*) from public.company_interviewers;
 ```
 
 If `interview_reports` is missing, candidate interviews still run but the report is not saved
@@ -145,9 +153,36 @@ The login page keeps a **Continue with demo** button for quick testing.
 
 ---
 
-## 4. Agentic control (Agent Studio)
+## 4. Company interview workflows
 
-Open `/studio` as an admin. The canvas mirrors the Backend-LILI node workflow:
+Each hiring partner gets its own interviewer workflow instead of the general Nadia persona.
+
+1. **Platform admin** builds a workflow in `/studio` with an agent node (at least 40 characters
+   of instructions) and optional attached Note nodes for the company playbook.
+2. Open `/admin/interviewers`, choose the saved workflow for a company, and click **Assign**.
+   The assignment stores a company-owned copy (`company_interviewers.workflow`).
+3. Optional controls per company:
+   - **Live** pauses or resumes the company interviewer for real candidates.
+   - **Company can edit** is the subscription flag. On, the company gets the full canvas at
+     `/company/interviewer`; off, it sees a read-only summary.
+4. A company editor can change the interviewer name, tagline, model, nodes, edges, prompts,
+   temperature, tools, and API nodes, then **Save interviewer** and **Test run**.
+5. When a candidate opens a practice interview from a company role (`/interview-avatar?job=…`),
+   the server resolves the job → approved company → interviewer. It uses that interviewer's
+   name, tagline, persona, temperature, and attached playbook notes for the live voice interview
+   and for the evaluation report.
+
+If a company has no assignment or the platform pauses it, the candidate falls back to the general
+Nadia interviewer. Use `Test run` for tool/API nodes; live voice interviews use the agent node
+prompt plus attached playbook notes. The editor is available only to the company owner and only
+while the company is approved and **Company can edit** is on.
+
+---
+
+## 5. Agentic control (Agent Studio)
+
+Open `/studio` as an admin. Companies use `/company/interviewer` instead. The canvas mirrors the
+Backend-LILI node workflow:
 
 - **Input** — what the user pastes for the run.
 - **Agent** — system instructions, temperature, and up to 6 built-in career/interview tools.
@@ -175,7 +210,7 @@ Run history and per-node events: `/studio/runs`.
 
 ---
 
-## 5. Suggested end-to-end test (about 15 minutes)
+## 6. Suggested end-to-end test (about 20 minutes)
 
 1. **Admin setup** — apply migrations, redeploy, promote your admin account, open `/admin`.
 2. **Company account** — sign up as `company@…` in a private window, open `/company`, create a
@@ -193,18 +228,31 @@ Run history and per-node events: `/studio/runs`.
    `/admin/users` and `/admin/logs` for the new activity.
 10. **Studio** — open `/studio`, create **Nadia · JD technical interviewer**, run it with a pasted
     JD, and open `/studio/runs` to inspect every node event.
-11. **Demo check** — sign out and use **Continue with demo**: jobs and interviews work, `/company`
-    and `/admin` stay blocked, and demo reports do not appear in the admin table.
+11. **Company interviewer** — in `/admin/interviewers`, assign that Studio workflow to the
+    company, enable **Company can edit**, and keep **Live** on.
+12. **Company edit** — in the company window open `/company/interviewer`, change the interviewer
+    name or prompt, save, and test-run it. Start a new JD interview from the company role and
+    confirm the candidate screen shows the company interviewer's name and tagline.
+13. **Plan gate** — turn **Company can edit** off and reload `/company/interviewer`; the canvas is
+    replaced by a read-only summary.
+14. **Demo check** — sign out and use **Continue with demo**: jobs and interviews work, `/company`,
+    `/company/interviewer`, `/studio`, and `/admin` stay blocked, and demo reports do not appear
+    in the admin table.
 
 ---
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
 | `/admin` redirects to login or dashboard | The account is not admin. Set `ADMIN_EMAILS` or update `profiles.role`, then sign in again. |
 | `/jobs` or `/company` shows a setup banner | Migration 0002 missing or `SUPABASE_SERVICE_ROLE_KEY` not set/redeployed. |
 | `/interviews` shows a setup banner | Migration 0003 missing. |
+| `/company/interviewer` says "Awaiting a workflow assignment" | Assign a Studio workflow in `/admin/interviewers`. |
+| `/company/interviewer` is read-only | Turn on **Company can edit** for that company in `/admin/interviewers`. |
+| Company cannot save or test-run | Company is not approved, editing is off, or the workflow lacks an agent with ≥40 characters. |
+| Candidate hears Nadia instead of the company interviewer | The company has no assignment, **Live** is off, the company is not approved, or the workflow has no usable agent node. |
+| `/api/admin/interviewers` returns 503 | Migration 0004 missing or `SUPABASE_SERVICE_ROLE_KEY` not set/redeployed. |
 | Interview finishes but no report is saved | Migration 0003 missing; the UI shows a save warning. |
 | Admin report table is empty but user has reports | Reports belong to demo sessions (not listed) or migration 0003 is missing. |
 | Studio API node skips | No URL configured, or the URL is private/local or redirected. |

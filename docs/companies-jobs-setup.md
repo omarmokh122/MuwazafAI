@@ -29,6 +29,18 @@ It also creates the helper functions `owns_company()` and `owns_job()` plus RLS 
 
 Quick check: in **Table Editor** you should now see `companies`, `jobs`, and `applications`.
 
+### Company interview workflows
+
+If you also want a custom interviewer per company, run
+`supabase/migrations/0004_company_interviewers.sql` after migration 0002. It adds
+`public.company_interviewers` (one row per company) and owner-read RLS. Then:
+
+1. Build the interview workflow in `/studio` as a platform admin.
+2. Assign it per company at `/admin/interviewers` and choose whether the company can edit it.
+3. The company reviews or edits it at `/company/interviewer`.
+
+Full behavior and test steps: `docs/portals.md` §4.
+
 ## 2. Confirm environment variables
 
 These must already exist in Vercel (Project → Settings → Environment Variables) from the auth setup:

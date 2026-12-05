@@ -100,10 +100,7 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
   const { t } = useI18n()
   const { isAdmin } = useAdminStatus()
 
-  const groups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => item.key !== 'studio' || isAdmin),
-  }))
+  const groups = NAV_GROUPS
 
   const handleLogout = async () => {
     await signOutEverywhere()

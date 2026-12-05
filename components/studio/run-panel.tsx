@@ -28,9 +28,17 @@ const EVENT_STYLES: Record<RunEvent['type'], { label: string; className: string 
 export function RunPanel({
   workflow,
   catalog,
+  endpoint = '/api/studio/runs',
+  historyHref = '/studio/runs',
+  description = 'Streams every node, model call, and tool result. The last 20 runs are kept in history.',
+  note,
 }: {
   workflow: StudioWorkflow
   catalog: StudioCatalog
+  endpoint?: string
+  historyHref?: string | null
+  description?: string
+  note?: string
 }) {
   const [input, setInput] = useState('')
   const [modelId, setModelId] = useState(workflow.modelId)
@@ -92,7 +100,8 @@ export function RunPanel({
           const node = traceRef.current
           if (node) node.scrollTop = node.scrollHeight
         },
-        controller.signal
+        controller.signal,
+        endpoint
       )
     } catch (caught) {
       if (!controller.signal.aborted) {
@@ -109,17 +118,22 @@ export function RunPanel({
       <div className="flex items-center justify-between gap-3 px-5 pt-4">
         <div>
           <p className="text-[15px] font-medium text-el-black">Test run</p>
-          <p className="text-[12px] text-el-warm-gray">
-            Streams every node, model call, and tool result. The last 20 runs are kept in history.
-          </p>
+          <p className="text-[12px] text-el-warm-gray">{description}</p>
         </div>
-        <Link href="/studio/runs" className="text-[12px] font-medium text-el-dark-gray underline-offset-4 hover:underline">
-          Run history
-        </Link>
+        {historyHref ? (
+          <Link href={historyHref} className="text-[12px] font-medium text-el-dark-gray underline-offset-4 hover:underline">
+            Run history
+          </Link>
+        ) : null}
       </div>
 
       <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <div className="space-y-3">
+          {note ? (
+            <p className="rounded-[6px] bg-el-near-white px-3 py-2 text-[11px] leading-relaxed text-el-warm-gray">
+              {note}
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="run-model">Model</Label>

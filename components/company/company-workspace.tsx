@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   Building2,
@@ -10,6 +11,7 @@ import {
   Loader2,
   Plus,
   UserRound,
+  Workflow,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -258,6 +260,26 @@ export function CompanyWorkspace({
             : 'This company profile was not approved. Contact the Muwaazaf team if you think this is a mistake.'}
         </div>
       ) : null}
+
+      <Link
+        href="/company/interviewer"
+        className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-el-card ring-1 ring-black/[0.03] transition-colors hover:bg-el-near-white/40"
+      >
+        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#f0eafc] text-[#5b2d91]">
+          <Workflow className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13.5px] font-semibold text-el-black">
+            Company interviewer studio
+          </span>
+          <span className="mt-0.5 block text-[12px] leading-relaxed text-el-dark-gray">
+            Review the custom interview workflow the platform assigned to {company.name}. If
+            editing is enabled on your plan, adjust the interviewer and test it before candidates
+            use it.
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 flex-shrink-0 text-el-warm-gray" aria-hidden="true" />
+      </Link>
 
       <div className="grid gap-5 lg:grid-cols-5">
         <section className="rounded-2xl bg-white p-4 shadow-el-card ring-1 ring-black/[0.03] lg:col-span-2">

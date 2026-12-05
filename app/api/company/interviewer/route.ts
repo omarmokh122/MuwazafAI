@@ -1,0 +1,88 @@
+import {
+  companyInterviewerSaveSchema,
+} from '@/lib/company-interviewer/schemas'
+import {
+  getCompanyInterviewer,
+  isCompanyInterviewerStoreConfigured,
+  updateCompanyInterviewerContent,
+} from '@/lib/company-interviewer/store'
+import { interviewerWorkflowIsReady } from '@/lib/company-interviewer/workflow'
+import { getCompanyForOwner } from '@/lib/jobs/store'
+import type { GuardContext } from '@/lib/security/api-guard'
+import { withGetGuard, withJsonGuard } from '@/lib/security/api-guard'
+import { apiError, json } from '@/lib/security/http'
+
+export const runtime = 'nodejs'
+
+async function loadOwnedCompany(context: GuardContext) {
+  if (context.demo) return { denied: apiError('Use a real company account for this workspace.', 403) }
+  if (!context.userId) return { denied: apiError('Sign in to continue.', 401) }
+
+  const company = await getCompanyForOwner(context.userId)
+  if (!company) return { denied: apiError('Create a company profile first.', 404) }
+  return { company }
+}
+
+export const GET = withGetGuard(
+  { scope: 'company:interviewer:read', limit: 60, windowMs: 60_000 },
+  async (_request, context) => {
+    if (!isCompanyInterviewerStoreConfigured()) {
+      return apiError('Company interviewers are not configured on this deployment.', 503)
+    }
+
+    const owned = await loadOwnedCompany(context)
+    if ('denied' in owned) return owned.denied
+
+    const interviewer = await getCompanyInterviewer(owned.company.id)
+    return json({ company: owned.company, interviewer })
+  }
+)
+
+export const PUT = withJsonGuard(
+  {
+    scope: 'company:interviewer:save',
+    schema: companyInterviewerSaveSchema,
+    limit: 20,
+    windowMs: 60_000,
+    maxBytes: 256 * 1024,
+  },
+  async (_request, data, context) => {
+    if (!isCompanyInterviewerStoreConfigured()) {
+      return apiError('Company interviewers are not configured on this deployment.', 503)
+    }
+
+    const owned = await loadOwnedCompany(context)
+    if ('denied' in owned) return owned.denied
+    if (owned.company.status !== 'approved') {
+      return apiError('Your company must be approved before editing its interviewer.', 403)
+    }
+
+    const existing = await getCompanyInterviewer(owned.company.id)
+    if (!existing) return apiError('The platform has not assigned an interviewer yet.', 404)
+    if (!existing.companyCanEdit) {
+      return apiError('Editing is not enabled for this workspace. Contact the platform team.', 403)
+    }
+
+    const workflow = {
+      ...data.workflow,
+      id: existing.workflow.id,
+      createdAt: existing.workflow.createdAt,
+    }
+
+    if (!interviewerWorkflowIsReady(workflow)) {
+      return apiError(
+        'Add an agent node with at least 40 characters of instructions before saving.',
+        400
+      )
+    }
+
+    const tagline = data.tagline?.trim() || null
+    const interviewer = await updateCompanyInterviewerContent(owned.company.id, {
+      name: data.name,
+      tagline,
+      workflow,
+    })
+
+    return json({ interviewer })
+  }
+)

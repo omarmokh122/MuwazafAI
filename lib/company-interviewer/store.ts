@@ -1,0 +1,190 @@
+import { studioWorkflowSchema } from '@/lib/studio/schemas'
+import { createServiceClient } from '@/lib/supabase/admin'
+import type { StudioWorkflow } from '@/lib/studio/types'
+import type { CompanyInterviewer, JobInterviewerContext } from './types'
+
+type InterviewerRow = {
+  id: string
+  company_id: string
+  source_workflow_id: string | null
+  name: string
+  tagline: string | null
+  workflow: unknown
+  enabled: boolean
+  company_can_edit: boolean
+  assigned_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+type JobCompanyRow = {
+  company_id: string
+  companies: { name: string; status: string } | Array<{ name: string; status: string }> | null
+}
+
+function db() {
+  const client = createServiceClient()
+  if (!client) throw new Error('Supabase service role is not configured.')
+  return client
+}
+
+export function isCompanyInterviewerStoreConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+  )
+}
+
+function toInterviewer(row: InterviewerRow): CompanyInterviewer | null {
+  const parsed = studioWorkflowSchema.safeParse(row.workflow)
+  if (!parsed.success) return null
+
+  return {
+    id: row.id,
+    companyId: row.company_id,
+    sourceWorkflowId: row.source_workflow_id,
+    name: row.name,
+    tagline: row.tagline,
+    workflow: parsed.data,
+    enabled: row.enabled,
+    companyCanEdit: row.company_can_edit,
+    assignedBy: row.assigned_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export async function getCompanyInterviewer(
+  companyId: string
+): Promise<CompanyInterviewer | null> {
+  const { data, error } = await db()
+    .from('company_interviewers')
+    .select('*')
+    .eq('company_id', companyId)
+    .maybeSingle()
+
+  if (error) throw error
+  return data ? toInterviewer(data as InterviewerRow) : null
+}
+
+export async function listCompanyInterviewers(): Promise<CompanyInterviewer[]> {
+  const { data, error } = await db()
+    .from('company_interviewers')
+    .select('*')
+    .order('updated_at', { ascending: false })
+    .limit(200)
+
+  if (error) throw error
+  return ((data ?? []) as InterviewerRow[])
+    .map(toInterviewer)
+    .filter((row): row is CompanyInterviewer => row !== null)
+}
+
+export async function upsertCompanyInterviewer(input: {
+  companyId: string
+  sourceWorkflowId: string | null
+  name: string
+  tagline: string | null
+  workflow: StudioWorkflow
+  enabled: boolean
+  companyCanEdit: boolean
+  assignedBy: string
+}): Promise<CompanyInterviewer> {
+  const now = new Date().toISOString()
+  const { data, error } = await db()
+    .from('company_interviewers')
+    .upsert(
+      {
+        company_id: input.companyId,
+        source_workflow_id: input.sourceWorkflowId,
+        name: input.name,
+        tagline: input.tagline,
+        workflow: input.workflow,
+        enabled: input.enabled,
+        company_can_edit: input.companyCanEdit,
+        assigned_by: input.assignedBy,
+        updated_at: now,
+      },
+      { onConflict: 'company_id' }
+    )
+    .select('*')
+    .single()
+
+  if (error) throw error
+  const interviewer = toInterviewer(data as InterviewerRow)
+  if (!interviewer) throw new Error('The assigned workflow is invalid.')
+  return interviewer
+}
+
+export async function updateCompanyInterviewerContent(
+  companyId: string,
+  input: { name: string; tagline: string | null; workflow: StudioWorkflow }
+): Promise<CompanyInterviewer> {
+  const { data, error } = await db()
+    .from('company_interviewers')
+    .update({
+      name: input.name,
+      tagline: input.tagline,
+      workflow: input.workflow,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('company_id', companyId)
+    .select('*')
+    .single()
+
+  if (error) throw error
+  const interviewer = toInterviewer(data as InterviewerRow)
+  if (!interviewer) throw new Error('The saved workflow is invalid.')
+  return interviewer
+}
+
+export async function updateCompanyInterviewerFlags(
+  companyId: string,
+  input: { enabled?: boolean; companyCanEdit?: boolean }
+): Promise<CompanyInterviewer> {
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
+  if (typeof input.enabled === 'boolean') patch.enabled = input.enabled
+  if (typeof input.companyCanEdit === 'boolean') patch.company_can_edit = input.companyCanEdit
+
+  const { data, error } = await db()
+    .from('company_interviewers')
+    .update(patch)
+    .eq('company_id', companyId)
+    .select('*')
+    .single()
+
+  if (error) throw error
+  const interviewer = toInterviewer(data as InterviewerRow)
+  if (!interviewer) throw new Error('The saved workflow is invalid.')
+  return interviewer
+}
+
+export async function deleteCompanyInterviewer(companyId: string): Promise<void> {
+  const { error } = await db()
+    .from('company_interviewers')
+    .delete()
+    .eq('company_id', companyId)
+
+  if (error) throw error
+}
+
+export async function getInterviewerForJob(jobId: string): Promise<JobInterviewerContext | null> {
+  const { data, error } = await db()
+    .from('jobs')
+    .select('company_id, companies!inner(name, status)')
+    .eq('id', jobId)
+    .eq('companies.status', 'approved')
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) return null
+
+  const row = data as JobCompanyRow
+  const company = Array.isArray(row.companies) ? (row.companies[0] ?? null) : row.companies
+  if (!company) return null
+
+  return {
+    companyId: row.company_id,
+    companyName: company.name,
+    interviewer: await getCompanyInterviewer(row.company_id),
+  }
+}

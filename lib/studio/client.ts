@@ -75,9 +75,10 @@ export type StreamRunPayload = {
 export async function streamRun(
   payload: StreamRunPayload,
   onEvent: (event: import('./types').RunEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  endpoint = '/api/studio/runs'
 ): Promise<void> {
-  const response = await fetch('/api/studio/runs', {
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
