@@ -91,6 +91,12 @@ export function CompanyWorkspace({
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
   const [updatingApplication, setUpdatingApplication] = useState<string | null>(null)
   const [isTogglingJob, setIsTogglingJob] = useState(false)
+  const [invite, setInvite] = useState<{
+    link: string
+    email: string | null
+    name: string | null
+  } | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const canPost = company.status === 'approved'
 
@@ -98,6 +104,8 @@ export function CompanyWorkspace({
     setSelectedJobId(jobId)
     setDetail(null)
     setDetailError('')
+    setInvite(null)
+    setCopied(false)
     setIsLoadingDetail(true)
 
     try {
@@ -165,6 +173,24 @@ export function CompanyWorkspace({
     } finally {
       setIsTogglingJob(false)
     }
+  }
+
+  const copyInvite = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  const assignInterview = async (application: ApplicantView) => {
+    if (!selectedJobId) return
+    await updateApplicationStatus(application.id, 'interview')
+    const link = `${window.location.origin}/interview-avatar?job=${selectedJobId}`
+    setInvite({ link, email: application.candidateEmail, name: application.candidateName })
+    setCopied(false)
+    await copyInvite(link)
   }
 
   const handleCreate = async (event: React.FormEvent) => {
@@ -270,12 +296,11 @@ export function CompanyWorkspace({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13.5px] font-semibold text-el-black">
-            Company interviewer studio
+            Company Agent Studio
           </span>
           <span className="mt-0.5 block text-[12px] leading-relaxed text-el-dark-gray">
-            Review the custom interview workflow the platform assigned to {company.name}. If
-            editing is enabled on your plan, adjust the interviewer and test it before candidates
-            use it.
+            Review the interview workflow the platform assigned to {company.name}. If editing is
+            enabled on your plan, adjust the interviewer and test it before candidates use it.
           </span>
         </span>
         <ChevronRight className="h-4 w-4 flex-shrink-0 text-el-warm-gray" aria-hidden="true" />
@@ -358,18 +383,69 @@ export function CompanyWorkspace({
                     {detail.applications.length === 1 ? 'applicant' : 'applicants'}
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={() => toggleJobStatus(detail.job)}
-                  disabled={isTogglingJob}
-                  className="h-9 rounded-lg border-el-border-light text-[12px]"
-                >
-                  {isTogglingJob ? (
-                    <Loader2 className="me-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <div className="flex items-center gap-2">
+                  {detail.job.status === 'open' ? (
+                    <Link
+                      href={`/jobs/${detail.job.id}`}
+                      className="inline-flex h-9 items-center rounded-lg border border-el-border-light px-3 text-[12px] font-medium text-el-black hover:bg-el-near-white"
+                    >
+                      View listing
+                    </Link>
                   ) : null}
-                  {detail.job.status === 'open' ? 'Close role' : 'Reopen role'}
-                </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => toggleJobStatus(detail.job)}
+                    disabled={isTogglingJob}
+                    className="h-9 rounded-lg border-el-border-light text-[12px]"
+                  >
+                    {isTogglingJob ? (
+                      <Loader2 className="me-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : null}
+                    {detail.job.status === 'open'
+                      ? 'Close role'
+                      : detail.job.status === 'draft'
+                        ? 'Publish role'
+                        : 'Reopen role'}
+                  </Button>
+                </div>
               </div>
+
+              {invite ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
+                  <p className="text-[12.5px] font-medium text-emerald-900">
+                    Interview assigned{invite.name ? ` to ${invite.name}` : ''}. Share this link
+                    so Nadia runs this role&apos;s interview.
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      readOnly
+                      value={invite.link}
+                      aria-label="Interview link"
+                      className="h-9 min-w-0 flex-1 rounded-lg border border-emerald-200 bg-white px-2.5 text-[12px] text-el-dark-gray"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => copyInvite(invite.link)}
+                      className="h-9 rounded-lg border-emerald-300 text-[12px]"
+                    >
+                      {copied ? 'Copied' : 'Copy'}
+                    </Button>
+                    {invite.email ? (
+                      <a
+                        href={`mailto:${invite.email}?subject=${encodeURIComponent(
+                          `Interview invitation: ${detail.job.title}`
+                        )}&body=${encodeURIComponent(
+                          `Hello${invite.name ? ` ${invite.name}` : ''},\n\nYou have been invited to complete an interview for ${detail.job.title} at ${company.name}.\n\nOpen this link to start: ${invite.link}\n\nGood luck!`
+                        )}`}
+                        className="inline-flex h-9 items-center rounded-lg bg-el-black px-3 text-[12px] font-semibold text-white hover:bg-el-dark-gray"
+                      >
+                        Email candidate
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
 
               {detail.applications.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-el-border-light bg-el-near-white/60 px-4 py-10 text-center">
@@ -424,6 +500,17 @@ export function CompanyWorkspace({
                               </option>
                             ))}
                           </select>
+                          {application.status !== 'interview' ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => assignInterview(application)}
+                              disabled={updatingApplication === application.id}
+                              className="h-8 rounded-lg border-el-border-light px-2 text-[11px]"
+                            >
+                              Assign interview
+                            </Button>
+                          ) : null}
                         </div>
                       </div>
                       {application.coverLetter ? (

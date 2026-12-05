@@ -38,7 +38,7 @@ export default async function CompanyInterviewerPage() {
 
   if (demo) {
     return (
-      <Notice title="Company interviewer studio">
+      <Notice title="Company Agent Studio">
         <p>Demo sessions are for candidates. Sign in with a company account to manage its interviewer.</p>
       </Notice>
     )

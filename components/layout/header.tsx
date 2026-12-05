@@ -78,7 +78,8 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
     event.preventDefault()
     const needle = query.trim().toLowerCase()
     if (!needle) return
-    const match = DESTINATIONS.find((item) => {
+    const destinations = isAdmin ? DESTINATIONS : DESTINATIONS.filter((item) => item.key !== 'studio')
+    const match = destinations.find((item) => {
       const labels = [dictionaries.en.nav[item.key], dictionaries.ar.nav[item.key]]
       return labels.some((label) => label.toLowerCase().includes(needle))
     })
