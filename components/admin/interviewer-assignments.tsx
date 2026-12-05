@@ -97,10 +97,10 @@ export function InterviewerAssignments() {
   )
 
   const patchDraft = (companyId: string, patch: Partial<Draft>) => {
-    setDrafts((current) => ({
-      ...current,
-      [companyId]: { workflowId: '', name: '', tagline: '', ...current[companyId], ...patch },
-    }))
+    setDrafts((current) => {
+      const base: Draft = current[companyId] ?? { workflowId: '', name: '', tagline: '' }
+      return { ...current, [companyId]: { ...base, ...patch } }
+    })
   }
 
   const post = async (companyId: string, body: Record<string, unknown>) => {
