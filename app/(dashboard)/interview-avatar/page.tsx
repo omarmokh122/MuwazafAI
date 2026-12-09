@@ -22,7 +22,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/components/providers/language-provider'
 import { useUserProfile } from '@/lib/store/user-profile'
-import { LiveAvatar } from '@/components/avatar/live-avatar'
+import { RealAvatar } from '@/components/avatar/real-avatar'
 import { MicMeter } from '@/components/avatar/mic-meter'
 import { jobToDescription, readJobParam } from '@/lib/jobs/format'
 import type { JobRecord } from '@/lib/jobs/types'
@@ -567,7 +567,7 @@ export default function InterviewAvatarPage() {
         <section className="space-y-3 lg:col-span-2">
           <div className="relative overflow-hidden rounded-2xl bg-[#0e0e15] text-white shadow-el-card">
             <div className="relative aspect-[4/5] w-full">
-              <LiveAvatar status={status} levelRef={micLevelRef} />
+              <RealAvatar status={status} levelRef={micLevelRef} />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-transparent to-transparent" />
 
               {micActive ? (
