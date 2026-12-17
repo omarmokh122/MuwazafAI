@@ -16,6 +16,7 @@ import {
   Languages,
   ListTodo,
   Lock,
+  MessagesSquare,
   Mic,
   Minus,
   Scale,
@@ -158,6 +159,26 @@ const COMPARISON: Array<{ label: string; values: [string | boolean, string | boo
   { label: 'Scored reports and transcripts', values: [true, true, true] },
 ]
 
+// The interview method, as shown on the landing page. Mirrors lib/avatar/interview-method.ts.
+const INTERVIEW_STEPS = [
+  {
+    title: 'A calm opening',
+    body: 'A short greeting, the format in plain words and an easy first question. Candidates know they can pause, think or ask for a question again.',
+  },
+  {
+    title: 'Structured core questions',
+    body: 'The same competencies for every applicant, taken from the job description: real past examples and “how would you approach…” scenarios.',
+  },
+  {
+    title: 'Follow-ups that listen',
+    body: 'When an answer is vague, the interviewer asks what the candidate did, how, and what happened, the way an experienced recruiter would.',
+  },
+  {
+    title: 'A clear close and a written report',
+    body: 'The interview ends warmly. The report scores each criterion against fixed bands and cites what was actually said.',
+  },
+]
+
 const FAQ = [
   {
     q: 'How do I sign up as a company, and how as a job seeker?',
@@ -174,6 +195,14 @@ const FAQ = [
   {
     q: 'Can we name the interviewer and choose how it sounds?',
     a: 'Yes, on every company plan: its name and title, its voice, the interview language, the tone, the length, focus areas and an opening line. On Growth you can also edit the full workflow, including the persona and your hiring playbook.',
+  },
+  {
+    q: 'Does the interview feel like talking to a person?',
+    a: 'That is the goal. The interviewer speaks out loud, acknowledges what you said, asks natural follow-ups and keeps its turns short so you do most of the talking. With hands-free on, you just answer: the mic opens when it finishes speaking and your answer is sent after a short pause. You can also type.',
+  },
+  {
+    q: 'How is the score decided?',
+    a: 'Each answer is judged on evidence: what you did, how, and the result. Every candidate for a job is scored on the same criteria and the same bands, from “Not yet” to “Strong hire”. Nervousness, accent, grammar and speech-recognition mistakes are not held against you.',
   },
   {
     q: 'Who can see interview reports?',
@@ -435,6 +464,70 @@ export default function LandingPage() {
                 Create a free account <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </motion.div>
+          </div>
+        </section>
+
+        {/* Interview method */}
+        <section id="interview" className="scroll-mt-16 border-t bg-el-near-white py-24 shadow-el-inset-edge">
+          <div className="container mx-auto max-w-[1200px] px-6">
+            <SectionHeading
+              eyebrow="The interview"
+              title="Structured like the best hiring teams. Natural like a real call."
+              body="Structured interviews, where every candidate gets the same questions and the same scoring, are among the most reliable ways to predict job performance. We pair that with the things that make a conversation feel human."
+            />
+            <div className="grid items-start gap-10 lg:grid-cols-[1fr_440px]">
+              <ol className="relative space-y-3">
+                {INTERVIEW_STEPS.map((step, index) => (
+                  <motion.li
+                    key={step.title}
+                    {...reveal}
+                    transition={{ ...reveal.transition, delay: index * 0.06 }}
+                    className="flex gap-4 rounded-[20px] bg-white p-6 ring-1 ring-black/[0.04]"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0b0b0c] text-[13px] font-semibold text-white">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <h3 className="text-[16px] font-semibold">{step.title}</h3>
+                      <p className="mt-1.5 text-[14px] leading-[1.6] text-el-dark-gray">{step.body}</p>
+                    </div>
+                  </motion.li>
+                ))}
+              </ol>
+
+              <motion.figure {...reveal} className="rounded-[24px] bg-white p-6 shadow-el-card ring-1 ring-black/[0.04]">
+                <figcaption className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-el-warm-gray">
+                  <MessagesSquare className="h-4 w-4" aria-hidden="true" />
+                  A follow-up, in practice
+                </figcaption>
+                <div className="mt-5 space-y-3 text-[14px] leading-[1.55]">
+                  <p className="max-w-[90%] rounded-2xl rounded-ss-sm bg-el-near-white px-4 py-3">
+                    <span className="block text-[11px] font-semibold text-el-warm-gray">Sara · interviewer</span>
+                    Tell me about a time you improved the performance of a system.
+                  </p>
+                  <p className="ms-auto max-w-[90%] rounded-2xl rounded-se-sm bg-[#0b0b0c] px-4 py-3 text-white">
+                    <span className="block text-[11px] font-semibold text-white/60">Candidate</span>
+                    We had a slow payments API and we fixed it.
+                  </p>
+                  <p className="max-w-[90%] rounded-2xl rounded-ss-sm bg-el-near-white px-4 py-3">
+                    <span className="block text-[11px] font-semibold text-el-warm-gray">Sara · interviewer</span>
+                    Okay, a slow payments API. What did you personally change, and how much faster did it get?
+                  </p>
+                </div>
+                <ul className="mt-6 space-y-2 border-t pt-5 text-[13px] text-el-dark-gray">
+                  {[
+                    'Acknowledges the answer, then asks for the missing piece',
+                    'One short question at a time, so the candidate does the talking',
+                    'Never hints at how well the candidate is doing',
+                  ].map((item) => (
+                    <li key={item} className="flex gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-el-black" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </motion.figure>
+            </div>
           </div>
         </section>
 

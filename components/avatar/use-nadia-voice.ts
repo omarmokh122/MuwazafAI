@@ -14,6 +14,8 @@ type SpeakOptions = {
   rate?: number
   /** A company's chosen voice; the server validates it. */
   voice?: string | null
+  /** The company's interview tone; shapes how the voice is delivered. */
+  tone?: 'warm' | 'balanced' | 'rigorous' | null
   onStart?: () => void
   onEnd?: () => void
 }
@@ -129,6 +131,7 @@ export function useNadiaVoice() {
             body: JSON.stringify({
               text: text.slice(0, 1_500),
               ...(options.voice ? { voice: options.voice } : {}),
+              ...(options.tone ? { tone: options.tone } : {}),
             }),
             signal: controller.signal,
           })

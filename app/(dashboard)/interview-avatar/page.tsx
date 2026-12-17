@@ -31,6 +31,10 @@ import type { AvatarEvaluation } from '@/lib/avatar/schemas'
 
 type Role = 'interviewer' | 'candidate'
 type Message = { role: Role; text: string }
+// A pause this long after speech ends the candidate's turn in hands-free mode. Long enough
+// to think mid-answer, short enough not to feel like dead air.
+const ANSWER_PAUSE_MS = 2800
+
 type Status = 'idle' | 'starting' | 'thinking' | 'speaking' | 'listening' | 'evaluating' | 'done'
 
 type AgentMeta = {
@@ -40,6 +44,7 @@ type AgentMeta = {
   voiceRate: number
   maxTurns: number
   voice?: string | null
+  tone?: 'warm' | 'balanced' | 'rigorous' | null
 }
 
 type Alternative = { transcript: string }
@@ -102,6 +107,8 @@ const COPY = {
     idle: 'Ready',
     done: 'Complete',
     yourAnswer: 'Your answer',
+    handsFree: 'Hands-free',
+    handsFreeHint: 'The mic opens when the interviewer finishes, and your answer is sent after a short pause.',
     answerPlaceholder: 'Speak with the mic, or type your answer…',
     send: 'Send answer',
     finish: 'Finish & get score',
@@ -161,6 +168,8 @@ const COPY = {
     idle: 'جاهز',
     done: 'مكتمل',
     yourAnswer: 'إجابتك',
+    handsFree: 'بدون استخدام اليدين',
+    handsFreeHint: 'يفتح الميكروفون عندما ينتهي المحاور، وتُرسل إجابتك بعد توقف قصير.',
     answerPlaceholder: 'تحدّث عبر الميكروفون أو اكتب إجابتك…',
     send: 'أرسل الإجابة',
     finish: 'أنهِ واحصل على التقييم',
@@ -227,6 +236,14 @@ export default function InterviewAvatarPage() {
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const mutedRef = useRef(false)
+  // Hands-free turn-taking: like a real call, the candidate just talks. The mic opens when the
+  // interviewer stops speaking and the answer is sent after a pause of ANSWER_PAUSE_MS.
+  const [handsFree, setHandsFree] = useState(true)
+  const handsFreeRef = useRef(true)
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sendAnswerRef = useRef<() => void>(() => {})
+  const startListeningRef = useRef<() => void>(() => {})
+  const turnsLeftRef = useRef(true)
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const cameraStreamRef = useRef<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -239,8 +256,14 @@ export default function InterviewAvatarPage() {
   }, [muted])
 
   useEffect(() => {
+    handsFreeRef.current = handsFree
+    if (!handsFree && silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+  }, [handsFree])
+
+  useEffect(() => {
     return () => {
       recognitionRef.current?.abort()
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
       cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
       cameraStreamRef.current = null
     }
@@ -331,8 +354,12 @@ export default function InterviewAvatarPage() {
       language: active?.language === 'ar' ? 'ar' : 'en',
       rate: active?.voiceRate ?? 1,
       voice: active?.voice ?? null,
+      tone: active?.tone ?? null,
       onStart: () => setStatus('speaking'),
-      onEnd: () => setStatus((current) => (current === 'speaking' ? 'idle' : current)),
+      onEnd: () => {
+        setStatus((current) => (current === 'speaking' ? 'idle' : current))
+        if (handsFreeRef.current && turnsLeftRef.current) startListeningRef.current()
+      },
     })
   }
 
@@ -437,6 +464,12 @@ export default function InterviewAvatarPage() {
         setAnswer((current) => (current ? `${current} ${cleaned}` : cleaned))
       }
       setInterim(partial)
+
+      // Any speech resets the pause timer; only a real pause after speech ends the turn.
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+      if (handsFreeRef.current && (finalText.trim() || partial.trim())) {
+        silenceTimerRef.current = setTimeout(() => sendAnswerRef.current(), ANSWER_PAUSE_MS)
+      }
     }
 
     recognition.onerror = (event) => {
@@ -463,6 +496,7 @@ export default function InterviewAvatarPage() {
   }
 
   function stopListening() {
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
     recognitionRef.current?.stop()
     setMicActive(false)
     setInterim('')
@@ -500,6 +534,12 @@ export default function InterviewAvatarPage() {
       setError(caught instanceof Error ? caught.message : copy.error)
     }
   }
+
+  useEffect(() => {
+    sendAnswerRef.current = () => void sendAnswer()
+    startListeningRef.current = startListening
+    turnsLeftRef.current = !evaluation && status !== 'done' && candidateCount < maxTurns
+  })
 
   async function finishInterview() {
     if (messages.filter((message) => message.role === 'candidate').length === 0) return
@@ -1059,9 +1099,20 @@ export default function InterviewAvatarPage() {
 
           {messages.length > 0 && !evaluation ? (
             <div className="mt-3 border-t border-black/[0.05] pt-3">
-              <label htmlFor="avatar-answer" className="mb-1.5 block text-[11px] font-medium text-el-warm-gray">
-                {copy.yourAnswer}
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-3">
+                <label htmlFor="avatar-answer" className="text-[11px] font-medium text-el-warm-gray">
+                  {copy.yourAnswer}
+                </label>
+                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-el-warm-gray" title={copy.handsFreeHint}>
+                  <input
+                    type="checkbox"
+                    checked={handsFree}
+                    onChange={(event) => setHandsFree(event.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#0b0b0c]"
+                  />
+                  {copy.handsFree}
+                </label>
+              </div>
               <div className="flex items-end gap-2">
                 <textarea
                   id="avatar-answer"
