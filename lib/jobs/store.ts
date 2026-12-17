@@ -41,6 +41,8 @@ export type ApplicantView = {
   createdAt: string
   candidateEmail: string | null
   candidateName: string | null
+  /** The applicant's latest Nadia interview for this job, if any. */
+  interview: { reportId: string; score: number; verdict: string; createdAt: string } | null
 }
 
 export type AdminCompanyView = CompanyRecord & {
@@ -286,6 +288,36 @@ export async function getCompanyJobDetail(
   const applications = (rows ?? []) as ApplicationRecord[]
   const enriched: ApplicantView[] = []
 
+  // Latest interview per applicant for this job. Only applicants' own reports for
+  // this exact job are read, so a company never sees unrelated practice sessions.
+  const latestInterview = new Map<string, ApplicantView['interview']>()
+  if (applications.length > 0) {
+    const { data: reports } = await db()
+      .from('interview_reports')
+      .select('id, user_id, score, verdict, created_at')
+      .eq('job_id', jobId)
+      .in(
+        'user_id',
+        applications.map((application) => application.candidate_id)
+      )
+      .order('created_at', { ascending: false })
+    for (const report of (reports ?? []) as Array<{
+      id: string
+      user_id: string
+      score: number
+      verdict: string
+      created_at: string
+    }>) {
+      if (latestInterview.has(report.user_id)) continue
+      latestInterview.set(report.user_id, {
+        reportId: report.id,
+        score: Math.round(Number(report.score) || 0),
+        verdict: report.verdict,
+        createdAt: report.created_at,
+      })
+    }
+  }
+
   for (const application of applications) {
     const [{ data: profile }, { data: userData }] = await Promise.all([
       db()
@@ -303,6 +335,7 @@ export async function getCompanyJobDetail(
       createdAt: application.created_at,
       candidateEmail: userData?.user?.email ?? null,
       candidateName: (profile as { full_name: string | null } | null)?.full_name ?? null,
+      interview: latestInterview.get(application.candidate_id) ?? null,
     })
   }
 

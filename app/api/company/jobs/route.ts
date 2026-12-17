@@ -1,3 +1,4 @@
+import { openJobBlockReason } from '@/lib/billing/guards'
 import { withGetGuard, withJsonGuard } from '@/lib/security/api-guard'
 import { apiError, json } from '@/lib/security/http'
 import {
@@ -48,6 +49,11 @@ export const POST = withJsonGuard(
     if (!company) return apiError('Create your company profile first.', 403)
     if (company.status !== 'approved') {
       return apiError('Your company profile must be approved before posting roles.', 403)
+    }
+
+    if (data.status === 'open') {
+      const blocked = await openJobBlockReason(context.userId, company.id)
+      if (blocked) return apiError(blocked, 402)
     }
 
     const job = await createJob(company.id, data)

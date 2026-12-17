@@ -1,16 +1,20 @@
 import {
+  companyInterviewerCreateSchema,
   companyInterviewerSaveSchema,
 } from '@/lib/company-interviewer/schemas'
+import { createCompanyStarterWorkflow } from '@/lib/company-interviewer/starter'
 import {
   getCompanyInterviewer,
   isCompanyInterviewerStoreConfigured,
   updateCompanyInterviewerContent,
+  upsertCompanyInterviewer,
 } from '@/lib/company-interviewer/store'
 import {
   applyCompanyWorkflowEdits,
   interviewerWorkflowIsReady,
   redactInterviewerForCompany,
 } from '@/lib/company-interviewer/workflow'
+import { companyCanCustomizeInterviewer } from '@/lib/billing/guards'
 import { getCompanyForOwner } from '@/lib/jobs/store'
 import type { CompanyRecord } from '@/lib/jobs/types'
 import type { GuardContext } from '@/lib/security/api-guard'
@@ -67,7 +71,7 @@ export const PUT = withJsonGuard(
 
     const existing = await getCompanyInterviewer(ownedCompany.id)
     if (!existing) return apiError('The platform has not assigned an interviewer yet.', 404)
-    if (!existing.companyCanEdit) {
+    if (!(await companyCanCustomizeInterviewer(ownedCompany.owner_id, existing.companyCanEdit))) {
       return apiError('Editing is not enabled for this workspace. Contact the platform team.', 403)
     }
 
@@ -90,5 +94,46 @@ export const PUT = withJsonGuard(
     })
 
     return json({ interviewer: redactInterviewerForCompany(interviewer) })
+  }
+)
+
+export const POST = withJsonGuard(
+  {
+    scope: 'company:interviewer:create',
+    schema: companyInterviewerCreateSchema,
+    limit: 5,
+    windowMs: 60_000,
+    maxBytes: 1024,
+  },
+  async (_request, _data, context) => {
+    if (!isCompanyInterviewerStoreConfigured()) {
+      return apiError('Company interviewers are not configured on this deployment.', 503)
+    }
+
+    const ownedCompany = await loadOwnedCompany(context)
+    if (ownedCompany instanceof Response) return ownedCompany
+    if (ownedCompany.status !== 'approved') {
+      return apiError('Your company must be approved before creating its interviewer.', 403)
+    }
+    if (!(await companyCanCustomizeInterviewer(ownedCompany.owner_id, false))) {
+      return apiError('A custom interviewer is part of the Growth plan. Upgrade in Billing.', 402)
+    }
+    if (await getCompanyInterviewer(ownedCompany.id)) {
+      return apiError('Your company already has an interviewer.', 409)
+    }
+
+    const workflow = createCompanyStarterWorkflow(ownedCompany.name)
+    const interviewer = await upsertCompanyInterviewer({
+      companyId: ownedCompany.id,
+      sourceWorkflowId: null,
+      name: 'Nadia',
+      tagline: `Interviewer for ${ownedCompany.name}`.slice(0, 160),
+      workflow,
+      enabled: true,
+      companyCanEdit: false,
+      assignedBy: ownedCompany.owner_id,
+    })
+
+    return json({ interviewer: redactInterviewerForCompany(interviewer) }, { status: 201 })
   }
 )

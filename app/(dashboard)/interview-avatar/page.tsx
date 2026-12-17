@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/components/providers/language-provider'
 import { useUserProfile } from '@/lib/store/user-profile'
 import { RealAvatar } from '@/components/avatar/real-avatar'
+import { useNadiaVoice } from '@/components/avatar/use-nadia-voice'
 import { MicMeter } from '@/components/avatar/mic-meter'
 import { jobToDescription, readJobParam } from '@/lib/jobs/format'
 import type { JobRecord } from '@/lib/jobs/types'
@@ -90,6 +91,11 @@ const COPY = {
     start: 'Start interview',
     starting: 'Connecting…',
     listening: 'Listening',
+    callEnded: 'Interview ended',
+    waitingRoom: 'Nadia is ready to meet you',
+    thinkingLabel: 'Nadia is thinking',
+    interviewingFor: 'Interviewing for',
+    nadiaTitle: 'Senior talent interviewer · Muwaazaf',
     thinking: 'Thinking',
     speaking: 'Speaking',
     idle: 'Ready',
@@ -144,6 +150,11 @@ const COPY = {
     start: 'ابدأ المقابلة',
     starting: 'جارٍ الاتصال…',
     listening: 'أستمع',
+    callEnded: 'انتهت المقابلة',
+    waitingRoom: 'نادية جاهزة لمقابلتك',
+    thinkingLabel: 'نادية تفكّر',
+    interviewingFor: 'مقابلة لصالح',
+    nadiaTitle: 'مسؤولة توظيف أولى · موظّف',
     thinking: 'تفكّر',
     speaking: 'تتحدث',
     idle: 'جاهز',
@@ -178,6 +189,17 @@ const COPY = {
   },
 } as const
 
+function CallTimer({ startedAt }: { startedAt: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000))
+  const label = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+  return <span className="tabular-nums text-white/85">{label}</span>
+}
+
 export default function InterviewAvatarPage() {
   const { lang } = useI18n()
   const { targetRole } = useUserProfile()
@@ -208,6 +230,8 @@ export default function InterviewAvatarPage() {
   const cameraStreamRef = useRef<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const micLevelRef = useRef(0)
+  const voice = useNadiaVoice()
+  const [callStartedAt, setCallStartedAt] = useState<number | null>(null)
 
   useEffect(() => {
     mutedRef.current = muted
@@ -218,9 +242,6 @@ export default function InterviewAvatarPage() {
       recognitionRef.current?.abort()
       cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
       cameraStreamRef.current = null
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-      }
     }
   }, [])
 
@@ -298,32 +319,19 @@ export default function InterviewAvatarPage() {
   const maxTurns = agent?.maxTurns ?? 5
 
   function stopSpeaking() {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-    }
+    voice.stop()
+    setStatus((current) => (current === 'speaking' ? 'idle' : current))
   }
 
   function speak(text: string, meta?: AgentMeta) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || mutedRef.current) return
-    const voiceLanguage = (meta ?? agent)?.language === 'ar' ? 'ar-LB' : 'en-US'
-    const rate = (meta ?? agent)?.voiceRate ?? 1
-
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = voiceLanguage
-    utterance.rate = rate
-
-    const voices = window.speechSynthesis.getVoices()
-    const prefix = voiceLanguage.slice(0, 2).toLowerCase()
-    const match =
-      voices.find((voice) => voice.lang.toLowerCase() === voiceLanguage.toLowerCase()) ||
-      voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix))
-    if (match) utterance.voice = match
-
-    utterance.onstart = () => setStatus('speaking')
-    utterance.onend = () => setStatus((current) => (current === 'speaking' ? 'idle' : current))
-    utterance.onerror = () => setStatus((current) => (current === 'speaking' ? 'idle' : current))
-    window.speechSynthesis.speak(utterance)
+    if (mutedRef.current) return
+    const active = meta ?? agent
+    void voice.speak(text, {
+      language: active?.language === 'ar' ? 'ar' : 'en',
+      rate: active?.voiceRate ?? 1,
+      onStart: () => setStatus('speaking'),
+      onEnd: () => setStatus((current) => (current === 'speaking' ? 'idle' : current)),
+    })
   }
 
   async function callAgent(body: {
@@ -374,6 +382,7 @@ export default function InterviewAvatarPage() {
     setSaveWarning('')
     setStatus('starting')
     stopSpeaking()
+    voice.prime()
     sessionTokenRef.current = null
 
     try {
@@ -384,6 +393,7 @@ export default function InterviewAvatarPage() {
         jobDescription: jobDescription.trim() || undefined,
       })
       if (!data.reply || !data.agent) throw new Error(copy.error)
+      setCallStartedAt(Date.now())
       setAgent(data.agent)
       setMessages([{ role: 'interviewer', text: data.reply }])
       setStatus('idle')
@@ -572,11 +582,37 @@ export default function InterviewAvatarPage() {
         <section className="space-y-3 lg:col-span-2">
           <div className="relative overflow-hidden rounded-2xl bg-[#0e0e15] text-white shadow-el-card">
             <div className="relative aspect-[4/5] w-full">
-              <RealAvatar status={status} levelRef={micLevelRef} />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-transparent to-transparent" />
+              <RealAvatar
+                status={status}
+                levelRef={micLevelRef}
+                speechRef={voice.signalRef}
+                label={`${agent?.name ?? 'Nadia'}, ${lang === 'ar' ? 'المحاورة' : 'interviewer'}`}
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-transparent to-black/30" />
+
+              {/* Call chrome: live badge, timer and connection, like a real video interview. */}
+              <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-3 text-[11px] font-medium">
+                {callStartedAt && status !== 'done' ? (
+                  <span className="flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 backdrop-blur">
+                    <span className="flex items-center gap-1 font-bold tracking-[0.08em] text-red-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> LIVE
+                    </span>
+                    <CallTimer startedAt={callStartedAt} />
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-black/55 px-2.5 py-1 backdrop-blur">
+                    {status === 'done' ? copy.callEnded : copy.waitingRoom}
+                  </span>
+                )}
+                <span className="flex items-end gap-[2px] rounded-full bg-black/55 px-2 py-1.5 backdrop-blur" aria-hidden="true">
+                  {[5, 7, 9, 11].map((height) => (
+                    <span key={height} className="w-[3px] rounded-sm bg-emerald-400" style={{ height }} />
+                  ))}
+                </span>
+              </div>
 
               {micActive ? (
-                <span className="absolute start-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
+                <span className="absolute start-4 top-14 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-70" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-red-400" />
@@ -584,8 +620,21 @@ export default function InterviewAvatarPage() {
                   {copy.listening}
                   <MicMeter active={micActive} levelRef={micLevelRef} />
                 </span>
+              ) : status === 'thinking' || status === 'starting' ? (
+                <span className="absolute start-4 top-14 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
+                  <span className="flex gap-1" aria-hidden="true">
+                    {[0, 150, 300].map((delay) => (
+                      <span
+                        key={delay}
+                        className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/80"
+                        style={{ animationDelay: `${delay}ms` }}
+                      />
+                    ))}
+                  </span>
+                  {copy.thinkingLabel}
+                </span>
               ) : status === 'speaking' ? (
-                <span className="absolute start-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
+                <span className="absolute start-4 top-14 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -595,7 +644,7 @@ export default function InterviewAvatarPage() {
               ) : null}
 
               {cameraOn ? (
-                <div className="absolute end-3 top-3 h-28 w-20 overflow-hidden rounded-xl border border-white/20 bg-black/40 shadow-lg">
+                <div className="absolute end-3 top-14 h-28 w-20 overflow-hidden rounded-xl border border-white/20 bg-black/40 shadow-lg">
                   <video
                     ref={videoRef}
                     muted
@@ -606,11 +655,30 @@ export default function InterviewAvatarPage() {
                 </div>
               ) : null}
 
-              <div className="absolute inset-x-0 bottom-0 p-5">
-                <p className="text-[16px] font-semibold">{agent?.name ?? 'Nadia — AI Interviewer'}</p>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-white/60">
-                  {agent?.tagline ?? copy.subtitle}
-                </p>
+              <div className="absolute inset-x-0 bottom-0 space-y-3 p-4">
+                {status === 'speaking' && lastQuestion ? (
+                  <p
+                    aria-live="polite"
+                    className="mx-auto line-clamp-3 max-w-[92%] rounded-lg bg-black/65 px-3 py-2 text-center text-[13px] leading-snug text-white backdrop-blur"
+                  >
+                    {lastQuestion}
+                  </p>
+                ) : null}
+                <div className="flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-semibold">{agent?.name ?? 'Nadia'}</p>
+                    <p className="truncate text-[11.5px] text-white/65">
+                      {companyName
+                        ? `${copy.interviewingFor} ${companyName}`
+                        : (agent?.tagline ?? copy.nadiaTitle)}
+                    </p>
+                  </div>
+                  {micActive ? null : (
+                    <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-[10.5px] text-white/75 backdrop-blur">
+                      {muted ? copy.unmute : 'HD'}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -661,6 +729,7 @@ export default function InterviewAvatarPage() {
                     rows={4}
                     value={jobDescription}
                     onChange={(event) => setJobDescription(event.target.value)}
+                    readOnly={Boolean(jobId)}
                     maxLength={8000}
                     placeholder={copy.jobPlaceholder}
                     className="w-full resize-none rounded-xl border border-el-border-light bg-white px-3 py-2 text-[12.5px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-el-black/20"
@@ -767,6 +836,7 @@ export default function InterviewAvatarPage() {
                       setMessages([])
                       setEvaluation(null)
                       setAgent(null)
+                      setCallStartedAt(null)
                       setAnswer('')
                       setStatus('idle')
                       setError('')

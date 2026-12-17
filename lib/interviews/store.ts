@@ -322,3 +322,46 @@ export async function readInterviewStats(): Promise<InterviewStats | null> {  co
     return null
   }
 }
+
+/**
+ * A report as the hiring company sees it: only when the report is for one of the
+ * company's jobs and its author applied to that job.
+ */
+export async function getReportForCompany(options: {
+  id: string
+  companyId: string
+}): Promise<InterviewReport | null> {
+  const service = createServiceClient()
+  if (!service) return null
+
+  const { data, error } = await service
+    .from('interview_reports')
+    .select('*')
+    .eq('id', options.id)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return null
+
+  const row = data as ReportRow
+  if (!row.job_id || !row.user_id) return null
+
+  const [{ data: job }, { data: application }] = await Promise.all([
+    service.from('jobs').select('id').eq('id', row.job_id).eq('company_id', options.companyId).maybeSingle(),
+    service
+      .from('applications')
+      .select('id')
+      .eq('job_id', row.job_id)
+      .eq('candidate_id', row.user_id)
+      .maybeSingle(),
+  ])
+  if (!job || !application) return null
+
+  const report = rowToReport(row, 'account')
+  try {
+    const { data: userData } = await service.auth.admin.getUserById(row.user_id)
+    report.candidateEmail = userData?.user?.email ?? null
+  } catch {
+    report.candidateEmail = null
+  }
+  return report
+}

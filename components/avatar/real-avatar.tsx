@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, type RefObject } from 'react'
+import type { SpeechSignal } from './use-nadia-voice'
 
 export type AvatarStatus =
   | 'idle'
@@ -55,10 +56,13 @@ const FRAMES = {
 export function RealAvatar({
   status,
   levelRef,
+  speechRef,
   label = 'Nadia, AI interviewer',
 }: {
   status: AvatarStatus
   levelRef?: RefObject<number>
+  /** Loudness of Nadia's own voice; when driven, the mouth follows the real audio. */
+  speechRef?: RefObject<SpeechSignal>
   label?: string
 }) {
   const moodRef = useRef<Mood>(moodFor(status))
@@ -126,8 +130,16 @@ export function RealAvatar({
           ? clamp(syllable * 1.35, 0, 1) * (0.25 + 0.75 * phraseGate)
           : 0
 
-      const targetMid = speaking
-      const targetOpen = smoothstep(0.45, 0.92, speaking)
+      // Prefer the real voice envelope; the synthetic one only covers silent playback.
+      const voice = speechRef?.current
+      const voiceLevel = voice?.driven ? clamp(voice.level, 0, 1) : null
+      const drive = mood === 'speaking' && voiceLevel !== null ? voiceLevel : speaking
+      const targetMid =
+        voiceLevel !== null && mood === 'speaking' ? smoothstep(0.03, 0.28, drive) : speaking
+      const targetOpen =
+        voiceLevel !== null && mood === 'speaking'
+          ? smoothstep(0.26, 0.68, drive)
+          : smoothstep(0.45, 0.92, speaking)
       mid = lerp(mid, targetMid, dt * (mood === 'speaking' ? 18 : 10))
       open = lerp(open, targetOpen, dt * (mood === 'speaking' ? 18 : 10))
 
@@ -138,8 +150,9 @@ export function RealAvatar({
 
       switch (mood) {
         case 'speaking':
+          // Stressed syllables come with a small downward nod, like a person talking.
           hx = Math.sin(t * 1.9) * 2.4 * motion
-          hy = Math.sin(t * 2.7) * 1.8 * motion
+          hy = (Math.sin(t * 2.7) * 1.8 + drive * 2.2) * motion
           rot = Math.sin(t * 1.2) * 0.5 * motion
           scale = 1.02 + Math.sin(t * 2.3) * 0.003 * motion
           break
@@ -190,7 +203,7 @@ export function RealAvatar({
 
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [levelRef])
+  }, [levelRef, speechRef])
 
   return (
     <div role="img" aria-label={label} className="relative h-full w-full overflow-hidden bg-[#0e0e15]">

@@ -4,21 +4,23 @@ import { useState } from 'react'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Header } from '@/components/layout/header'
 import { LanguageProvider } from '@/components/providers/language-provider'
-import { AdminStatusProvider } from '@/components/providers/admin-status'
+import { AdminStatusProvider, type AccountSummary } from '@/components/providers/admin-status'
 
 export function DashboardShell({
   children,
   isAdmin,
   email,
+  account,
 }: {
   children: React.ReactNode
   isAdmin: boolean
   email?: string
+  account?: AccountSummary
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   return (
-    <AdminStatusProvider value={{ isAdmin, email }}>
+    <AdminStatusProvider value={{ isAdmin, email, account }}>
       <LanguageProvider>
         <div className="flex h-screen bg-el-light-gray overflow-hidden">
           <a

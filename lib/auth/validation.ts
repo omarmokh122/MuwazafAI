@@ -22,19 +22,35 @@ export const nameSchema = z
   .max(100, 'Name is too long.')
   .regex(/^[\p{L}\p{M}' .-]+$/u, 'Name contains unsupported characters.')
 
+const optionalText = (max: number) => z.string().trim().max(max).optional()
+
 export const signupSchema = z
   .object({
+    accountType: z.enum(['candidate', 'company']),
     fullName: nameSchema,
     email: emailSchema,
     password: passwordSchema,
     confirmPassword: z.string(),
-    targetRole: z.string().trim().max(120).optional(),
-    field: z.string().trim().max(120).optional(),
+    targetRole: optionalText(120),
+    field: optionalText(120),
+    companyName: optionalText(120),
+    companyWebsite: optionalText(200),
+    companyLocation: optionalText(120),
   })
   .refine((data) => data.password === data.confirmPassword, {
     path: ['confirmPassword'],
     message: 'Passwords do not match.',
   })
+  .refine((data) => data.accountType !== 'company' || (data.companyName?.length ?? 0) >= 2, {
+    path: ['companyName'],
+    message: 'Enter your company name.',
+  })
+  .refine(
+    (data) =>
+      !data.companyWebsite ||
+      /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(data.companyWebsite),
+    { path: ['companyWebsite'], message: 'Enter a full URL, like https://example.com.' }
+  )
 
 export const loginSchema = z.object({
   email: emailSchema,

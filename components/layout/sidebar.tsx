@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import {
   Briefcase,
   Building2,
+  CreditCard,
   ClipboardList,
   FileSearch,
   FolderOpen,
@@ -37,6 +38,9 @@ type NavLabelKey = keyof Pick<
   | 'scout'
   | 'jobs'
   | 'company'
+  | 'companyHome'
+  | 'companyInterviewer'
+  | 'billing'
   | 'skillsets'
   | 'interviewPrep'
   | 'interviewAvatar'
@@ -56,6 +60,8 @@ type NavItem = {
   href: string
   icon: typeof LayoutDashboard
   badge?: boolean
+  /** Only highlight on this exact path (for parents of other nav items). */
+  exact?: boolean
 }
 
 const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
@@ -63,7 +69,6 @@ const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
     key: 'workspace',
     items: [
       { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { key: 'company', href: '/company', icon: Building2 },
       { key: 'studio', href: '/studio', icon: Workflow, badge: true },
     ],
   },
@@ -95,21 +100,42 @@ const NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
   },
 ]
 
+// Company accounts see the hiring side of the marketplace only.
+const COMPANY_NAV_GROUPS: Array<{ key: GroupKey; items: NavItem[] }> = [
+  {
+    key: 'hiring',
+    items: [
+      { key: 'companyHome', href: '/company', icon: Building2, exact: true },
+      { key: 'companyInterviewer', href: '/company/interviewer', icon: Video, badge: true },
+      { key: 'jobs', href: '/jobs', icon: Briefcase },
+    ],
+  },
+  {
+    key: 'workspace',
+    items: [{ key: 'studio', href: '/studio', icon: Workflow, badge: true }],
+  },
+]
+
 export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (v: boolean) => void }) {
   const pathname = usePathname()
   const { t } = useI18n()
-  const { isAdmin } = useAdminStatus()
+  const { isAdmin, account } = useAdminStatus()
+  const isCompany = account?.accountType === 'company'
+  const homeHref = isCompany ? '/company' : '/dashboard'
 
-  const groups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => item.key !== 'studio' || isAdmin),
-  }))
+  const groups = (isCompany ? COMPANY_NAV_GROUPS : NAV_GROUPS)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.key !== 'studio' || isAdmin),
+    }))
+    .filter((group) => group.items.length > 0)
 
   const handleLogout = async () => {
     await signOutEverywhere()
   }
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
+  const isActive = (href: string, exact = false) =>
+    pathname === href || (!exact && pathname.startsWith(`${href}/`))
 
   return (
     <>
@@ -127,7 +153,7 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
         )}
       >
         <div className="flex h-16 items-center justify-between px-5 shadow-[rgba(0,0,0,0.06)_0px_1px_0px_0px]">
-          <Link href="/dashboard" className="flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-el-black/25">
+          <Link href={homeHref} className="flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-el-black/25">
             <div className="flex h-8 w-8 items-center justify-center shadow-el-inset-edge">
               <Logo />
             </div>
@@ -148,7 +174,7 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
               </p>
               <div className="space-y-0.5">
                 {group.items.map((item) => {
-                  const active = isActive(item.href)
+                  const active = isActive(item.href, item.exact)
                   return (
                     <Link
                       key={item.href}
@@ -200,6 +226,35 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
                 aria-hidden="true"
               />
               {t.nav.admin}
+            </Link>
+          ) : null}
+          {account ? (
+            <Link
+              href="/billing"
+              onClick={() => setIsOpen && setIsOpen(false)}
+              aria-current={pathname === '/billing' ? 'page' : undefined}
+              className={cn(
+                'group flex items-center gap-3 rounded-[8px] px-3 py-2 text-[13.5px] font-medium transition-colors',
+                pathname === '/billing'
+                  ? 'bg-el-black text-white shadow-el-card'
+                  : 'text-el-dark-gray hover:bg-el-near-white hover:text-el-black'
+              )}
+            >
+              <CreditCard
+                className={cn(
+                  'h-[18px] w-[18px] flex-shrink-0',
+                  pathname === '/billing' ? 'text-white' : 'text-el-warm-gray group-hover:text-el-black'
+                )}
+                aria-hidden="true"
+              />
+              <span className="flex-1 truncate">{t.nav.billing}</span>
+              {account.trialDaysLeft ? (
+                <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-600/15">
+                  {account.trialDaysLeft}d
+                </span>
+              ) : account.planName ? (
+                <span className="text-[11px] text-el-warm-gray">{account.planName}</span>
+              ) : null}
             </Link>
           ) : null}
           <Link

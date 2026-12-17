@@ -3,6 +3,7 @@ import {
   applyCompanyWorkflowEdits,
   interviewerWorkflowIsReady,
 } from '@/lib/company-interviewer/workflow'
+import { companyCanCustomizeInterviewer } from '@/lib/billing/guards'
 import { getCompanyForOwner } from '@/lib/jobs/store'
 import { describeError, logEvent } from '@/lib/observability/logger'
 import { withJsonGuard } from '@/lib/security/api-guard'
@@ -37,7 +38,7 @@ export const POST = withJsonGuard(
 
     const interviewer = await getCompanyInterviewer(company.id)
     if (!interviewer) return apiError('The platform has not assigned an interviewer yet.', 404)
-    if (!interviewer.companyCanEdit) {
+    if (!(await companyCanCustomizeInterviewer(context.userId, interviewer.companyCanEdit))) {
       return apiError('Editing is not enabled for this workspace. Contact the platform team.', 403)
     }
     if (data.workflow.id !== interviewer.workflow.id) {

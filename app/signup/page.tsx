@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { ArrowRight, CheckCircle2, Loader2, MailCheck } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { ArrowRight, Briefcase, Building2, CheckCircle2, Loader2, MailCheck } from 'lucide-react'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { OAuthButtons } from '@/components/auth/oauth-buttons'
 import { PasswordField } from '@/components/auth/password-field'
@@ -72,8 +72,30 @@ const FIELDS = [
 const selectClassName =
   'h-12 w-full rounded-xl border border-el-border-light bg-white px-3 text-[15px] text-el-black shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-el-black/20'
 
+type AccountType = 'candidate' | 'company'
+
+const inputClassName =
+  'h-12 rounded-xl border-el-border-light bg-white text-[15px] shadow-none focus-visible:ring-2 focus-visible:ring-el-black/20'
+
 export default function SignupPage() {
+  return (
+    <Suspense fallback={null}>
+      <SignupForm />
+    </Suspense>
+  )
+}
+
+function SignupForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const [accountType, setAccountType] = useState<AccountType>(
+    searchParams.get('type') === 'company' ? 'company' : 'candidate'
+  )
+  const isCompany = accountType === 'company'
+  const homePath = isCompany ? '/company' : '/dashboard'
+  const [companyName, setCompanyName] = useState('')
+  const [companyWebsite, setCompanyWebsite] = useState('')
+  const [companyLocation, setCompanyLocation] = useState('')
   const authConfigured = isAuthConfigured()
   const { setProfile } = useUserProfile()
 
@@ -104,6 +126,10 @@ export default function SignupPage() {
     setResendMessage('')
 
     const parsed = signupSchema.safeParse({
+      accountType,
+      companyName: isCompany ? companyName : undefined,
+      companyWebsite: isCompany ? companyWebsite || undefined : undefined,
+      companyLocation: isCompany ? companyLocation || undefined : undefined,
       fullName,
       email,
       password,
@@ -131,11 +157,20 @@ export default function SignupPage() {
         password: parsed.data.password,
         options: {
           data: {
+            account_type: parsed.data.accountType,
             full_name: parsed.data.fullName,
-            target_role: parsed.data.targetRole || null,
+            target_role: isCompany ? null : parsed.data.targetRole || null,
             field: parsed.data.field || null,
+            ...(isCompany
+              ? {
+                  company_name: parsed.data.companyName,
+                  company_website: parsed.data.companyWebsite || null,
+                  company_industry: parsed.data.field || null,
+                  company_location: parsed.data.companyLocation || null,
+                }
+              : {}),
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${homePath}`,
         },
       })
 
@@ -159,7 +194,7 @@ export default function SignupPage() {
       })
 
       if (data.session) {
-        router.replace('/dashboard')
+        router.replace(homePath)
         router.refresh()
         return
       }
@@ -185,7 +220,7 @@ export default function SignupPage() {
         type: 'signup',
         email: pendingEmail,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${homePath}`,
         },
       })
       setResendMessage(
@@ -204,8 +239,16 @@ export default function SignupPage() {
       <AuthShell
         eyebrow="Almost there"
         title="Check your inbox."
-        subtitle="Confirm your email address to activate your Muwaazaf account."
-        bullets={['Secure email confirmation', 'No password is stored in your browser', 'Your workspace opens after verification']}
+        subtitle={
+          isCompany
+            ? 'Confirm your email to open your hiring dashboard. We review new companies before their jobs go live.'
+            : 'Confirm your email address to activate your Muwaazaf account.'
+        }
+        bullets={
+          isCompany
+            ? ['Your 14-day Growth trial starts now', 'Company review usually takes one business day', 'Post jobs as soon as you are approved']
+            : ['Secure email confirmation', 'Your 14-day Pro trial starts now', 'Your workspace opens after verification']
+        }
         footer={
           <p className="text-center text-[13px] text-el-dark-gray">
             Already confirmed?{' '}
@@ -253,14 +296,26 @@ export default function SignupPage() {
 
   return (
     <AuthShell
-      eyebrow="Get started"
-      title="Your career, elevated."
-      subtitle="Create a private workspace for CV matching, applications, and interview practice."
-      bullets={[
-        'Free to start — no credit card required',
-        'Your CV and workspace stay in your browser',
-        'Built for the Lebanese and MENA job market',
-      ]}
+      eyebrow={isCompany ? 'Hire with Muwaazaf' : 'Get started'}
+      title={isCompany ? 'Hire faster, interview smarter.' : 'Your career, elevated.'}
+      subtitle={
+        isCompany
+          ? 'Post jobs to the Muwaazaf job board and let Nadia, your AI interviewer, screen every applicant.'
+          : 'Find jobs, apply in one click, and practise with Nadia, your AI interviewer.'
+      }
+      bullets={
+        isCompany
+          ? [
+              '14-day free trial of the Growth plan — no card required',
+              'Scored video interview reports for every applicant',
+              'Your own interviewer, tuned to your hiring bar',
+            ]
+          : [
+              '14-day free Pro trial — no credit card required',
+              'Unlimited practice interviews with Nadia during the trial',
+              'Built for the Lebanese and MENA job market',
+            ]
+      }
       footer={
         <p className="text-center text-[13px] text-el-dark-gray">
           Already have an account?{' '}
@@ -286,17 +341,114 @@ export default function SignupPage() {
           </div>
         ) : null}
 
-        <OAuthButtons redirectTo="/dashboard" onError={setError} disabled={isLoading} />
+        <fieldset>
+          <legend className="mb-2 text-[13px] font-medium text-el-black">I want to</legend>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup">
+            {(
+              [
+                { value: 'candidate', label: 'Find a job', hint: 'Candidate account', Icon: Briefcase },
+                { value: 'company', label: 'Hire talent', hint: 'Company account', Icon: Building2 },
+              ] as const
+            ).map(({ value, label, hint, Icon }) => {
+              const selected = accountType === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setAccountType(value)
+                    setFieldErrors({})
+                  }}
+                  className={`flex items-start gap-3 rounded-xl border p-3 text-start transition-colors ${
+                    selected
+                      ? 'border-el-black bg-el-black text-white'
+                      : 'border-el-border-light bg-white text-el-black hover:bg-el-near-white'
+                  }`}
+                >
+                  <Icon className={`mt-0.5 h-4 w-4 ${selected ? 'text-white' : 'text-el-warm-gray'}`} aria-hidden="true" />
+                  <span>
+                    <span className="block text-[14px] font-semibold">{label}</span>
+                    <span className={`block text-[12px] ${selected ? 'text-white/70' : 'text-el-warm-gray'}`}>{hint}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
 
-        <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.18em] text-el-warm-gray">
-          <span className="h-px flex-1 bg-el-border-light" />
-          or use email
-          <span className="h-px flex-1 bg-el-border-light" />
-        </div>
+        {isCompany ? null : (
+          <>
+            <OAuthButtons redirectTo="/dashboard" onError={setError} disabled={isLoading} />
+
+            <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.18em] text-el-warm-gray">
+              <span className="h-px flex-1 bg-el-border-light" />
+              or use email
+              <span className="h-px flex-1 bg-el-border-light" />
+            </div>
+          </>
+        )}
+
+        {isCompany ? (
+          <div className="space-y-4 rounded-2xl border border-el-border-light bg-el-near-white p-4">
+            <div className="space-y-2">
+              <Label htmlFor="companyName" className="text-[13px] font-medium text-el-black">
+                Company name
+              </Label>
+              <Input
+                id="companyName"
+                type="text"
+                autoComplete="organization"
+                placeholder="Cedar Labs"
+                value={companyName}
+                onChange={(event) => setCompanyName(event.target.value)}
+                aria-invalid={Boolean(fieldErrors.companyName)}
+                className={inputClassName}
+              />
+              {fieldErrors.companyName ? (
+                <p role="alert" className="text-xs font-medium text-red-600">{fieldErrors.companyName}</p>
+              ) : null}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="companyWebsite" className="text-[13px] font-medium text-el-black">
+                  Website <span className="font-normal text-el-warm-gray">(optional)</span>
+                </Label>
+                <Input
+                  id="companyWebsite"
+                  type="url"
+                  autoComplete="url"
+                  placeholder="https://"
+                  value={companyWebsite}
+                  onChange={(event) => setCompanyWebsite(event.target.value)}
+                  aria-invalid={Boolean(fieldErrors.companyWebsite)}
+                  className={inputClassName}
+                />
+                {fieldErrors.companyWebsite ? (
+                  <p role="alert" className="text-xs font-medium text-red-600">{fieldErrors.companyWebsite}</p>
+                ) : null}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="companyLocation" className="text-[13px] font-medium text-el-black">
+                  Location <span className="font-normal text-el-warm-gray">(optional)</span>
+                </Label>
+                <Input
+                  id="companyLocation"
+                  type="text"
+                  placeholder="Beirut, Lebanon"
+                  value={companyLocation}
+                  onChange={(event) => setCompanyLocation(event.target.value)}
+                  className={inputClassName}
+                />
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <div className="space-y-2">
           <Label htmlFor="fullName" className="text-[13px] font-medium text-el-black">
-            Full name
+            {isCompany ? 'Your full name' : 'Full name'}
           </Label>
           <Input
             id="fullName"
@@ -315,7 +467,7 @@ export default function SignupPage() {
 
         <div className="space-y-2">
           <Label htmlFor="email" className="text-[13px] font-medium text-el-black">
-            Email address
+            {isCompany ? 'Work email' : 'Email address'}
           </Label>
           <Input
             id="email"
@@ -350,25 +502,27 @@ export default function SignupPage() {
           autoComplete="new-password"
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="targetRole" className="text-[13px] font-medium text-el-black">
-              Target role <span className="font-normal text-el-warm-gray">(optional)</span>
-            </Label>
-            <select
-              id="targetRole"
-              value={targetRole}
-              onChange={(event) => setTargetRole(event.target.value)}
-              className={selectClassName}
-            >
-              <option value="">Select a role</option>
-              {TARGET_ROLES.map((role) => (
-                <option key={role} value={role}>
-                  {role}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className={isCompany ? 'grid gap-4' : 'grid gap-4 sm:grid-cols-2'}>
+          {isCompany ? null : (
+            <div className="space-y-2">
+              <Label htmlFor="targetRole" className="text-[13px] font-medium text-el-black">
+                Target role <span className="font-normal text-el-warm-gray">(optional)</span>
+              </Label>
+              <select
+                id="targetRole"
+                value={targetRole}
+                onChange={(event) => setTargetRole(event.target.value)}
+                className={selectClassName}
+              >
+                <option value="">Select a role</option>
+                {TARGET_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="field" className="text-[13px] font-medium text-el-black">
@@ -408,7 +562,7 @@ export default function SignupPage() {
             </>
           ) : (
             <>
-              Create account
+              {isCompany ? 'Create company account' : 'Create account'}
               <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
             </>
           )}

@@ -2,9 +2,17 @@
 
 import { createContext, useContext } from 'react'
 
+export type AccountSummary = {
+  accountType: 'candidate' | 'company'
+  planName?: string
+  trialDaysLeft?: number | null
+  planExpired?: boolean
+}
+
 type AdminStatus = {
   isAdmin: boolean
   email?: string
+  account?: AccountSummary
 }
 
 const AdminStatusContext = createContext<AdminStatus>({ isAdmin: false })

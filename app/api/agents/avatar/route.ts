@@ -14,6 +14,7 @@ import {
   verifyInterviewSessionToken,
   type InterviewSessionBinding,
 } from '@/lib/avatar/session-token'
+import { interviewBlockReason } from '@/lib/billing/guards'
 import { jobToDescription } from '@/lib/jobs/format'
 import { saveInterviewReport } from '@/lib/interviews/store'
 import { describeError, logEvent } from '@/lib/observability/logger'
@@ -170,6 +171,11 @@ export const POST = withJsonGuard(
       jobId: data.jobId ?? null,
       role,
       jobDescription,
+    }
+
+    if (data.mode === 'start' && !data.jobId && context.userId && !context.demo) {
+      const blocked = await interviewBlockReason(context.userId)
+      if (blocked) return apiError(blocked, 402)
     }
 
     // Every turn after the opening one must continue the transcript the server signed.
