@@ -54,6 +54,8 @@ export type JobRecord = {
   skills: string[]
   status: JobStatus
   created_at: string
+  /** First time the job went live on the board (set by the database). */
+  published_at?: string | null
   updated_at: string
 }
 

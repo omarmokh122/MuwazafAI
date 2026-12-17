@@ -12,7 +12,7 @@ export type BillingSummary = {
   status: string
   trialDaysLeft: number | null
   requestedPlanId: string | null
-  usage: { label: { en: string; ar: string }; used: number; limit: number | null } | null
+  usage: Array<{ label: { en: string; ar: string }; used: number; limit: number | null }>
 }
 
 const COPY = {
@@ -61,22 +61,26 @@ export function BillingOverview({ summary }: { summary: BillingSummary }) {
         {summary.status === 'expired' && summary.audience === 'company' ? (
           <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900 ring-1 ring-amber-600/20">{copy.expired}</p>
         ) : null}
-        {summary.usage ? (
-          <div className="mt-5 max-w-sm">
-            <div className="flex justify-between text-[12.5px] text-el-dark-gray">
-              <span>{summary.usage.label[lang]}</span>
-              <span className="font-semibold text-el-black">
-                {summary.usage.used} / {summary.usage.limit ?? copy.unlimited}
-              </span>
-            </div>
-            {summary.usage.limit ? (
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-el-light-gray">
-                <div
-                  className="h-full rounded-full bg-el-black"
-                  style={{ width: `${Math.min(100, (summary.usage.used / summary.usage.limit) * 100)}%` }}
-                />
+        {summary.usage.length ? (
+          <div className="mt-5 grid max-w-2xl gap-5 sm:grid-cols-2">
+            {summary.usage.map((meter) => (
+              <div key={meter.label.en}>
+                <div className="flex justify-between text-[12.5px] text-el-dark-gray">
+                  <span>{meter.label[lang]}</span>
+                  <span className="font-semibold text-el-black">
+                    {meter.used} / {meter.limit ?? copy.unlimited}
+                  </span>
+                </div>
+                {meter.limit ? (
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-el-light-gray">
+                    <div
+                      className="h-full rounded-full bg-el-black"
+                      style={{ width: `${Math.min(100, (meter.used / meter.limit) * 100)}%` }}
+                    />
+                  </div>
+                ) : null}
               </div>
-            ) : null}
+            ))}
           </div>
         ) : null}
       </div>

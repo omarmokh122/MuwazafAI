@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { motion } from 'framer-motion'
 import {
   ArrowRight,
@@ -10,26 +9,34 @@ import {
   Bot,
   Briefcase,
   Building2,
+  Check,
   ClipboardCheck,
+  EyeOff,
   FileSearch,
   Languages,
   ListTodo,
+  Lock,
   Mic,
+  Minus,
   Scale,
   Send,
   ShieldCheck,
   Sparkles,
   UserRound,
-  Workflow,
+  Users,
 } from 'lucide-react'
 import { Logo } from '@/components/ui/logo'
 import { PlanGrid } from '@/components/billing/plan-grid'
+import { FeatureShowcase, ScreenCarousel, type ShowcaseItem } from '@/components/landing/feature-showcase'
 import {
+  CvMatchScreen,
   HiringDashboardScreen,
+  InterviewerSettingsScreen,
   JobBoardScreen,
+  JobPostScreen,
   LiveInterviewScreen,
-  ScoreCard,
-  WorkflowScreen,
+  ReportScreen,
+  TrackerScreen,
 } from '@/components/landing/product-screens'
 
 type Track = 'candidate' | 'company'
@@ -43,44 +50,134 @@ const reveal = {
 
 const FLOWS: Record<Track, Array<{ title: string; body: string; Icon: typeof Briefcase }>> = {
   company: [
-    { title: 'Create your company account', body: 'Sign up as a company. We verify you within one business day.', Icon: Building2 },
-    { title: 'Post a job', body: 'Write the role once. It goes live on the Muwaazaf job board for every candidate.', Icon: Send },
-    { title: 'Nadia interviews applicants', body: 'Every applicant gets a live video interview grounded in your job description.', Icon: Mic },
-    { title: 'Review ranked reports', body: 'Scores, strengths, gaps and the full transcript. Shortlist in one click.', Icon: ClipboardCheck },
+    { title: 'Create a company account', body: 'Choose “Hire talent” at sign-up. We verify your company within one business day.', Icon: Building2 },
+    { title: 'Post your jobs', body: 'Each job goes live on the Muwaazaf job board, in front of every job seeker.', Icon: Send },
+    { title: 'Applicants are interviewed', body: 'Your AI interviewer runs a spoken video interview with each applicant, grounded in the job.', Icon: Mic },
+    { title: 'Shortlist with evidence', body: 'Ranked scores, strengths, gaps and full transcripts. Move people through your pipeline.', Icon: ClipboardCheck },
   ],
   candidate: [
-    { title: 'Create your free account', body: 'Sign up as a candidate and add your CV and target role.', Icon: UserRound },
+    { title: 'Create a free account', body: 'Choose “Find a job” at sign-up and add your CV and target role.', Icon: UserRound },
     { title: 'Find and apply', body: 'Browse verified companies on the job board and apply in one click.', Icon: Briefcase },
-    { title: 'Interview with Nadia', body: 'Practise anytime, or take the real screening interview for a job you applied to.', Icon: Mic },
-    { title: 'Improve and get hired', body: 'Get scored feedback, close your skill gaps and track every application.', Icon: BarChart3 },
+    { title: 'Take the interview', body: 'Interview by video when it suits you, and practise beforehand as often as your plan allows.', Icon: Mic },
+    { title: 'Track and improve', body: 'Follow every application and use your feedback to close skill gaps.', Icon: BarChart3 },
   ],
 }
 
+const COMPANY_FEATURES: ShowcaseItem[] = [
+  {
+    key: 'post',
+    label: 'Post jobs to the board',
+    title: 'Job posting',
+    body: 'Write the role once: title, skills, location, work mode and salary range. Publishing puts it on the job board that every candidate on Muwaazaf browses.',
+    bullets: ['Up to 10 job posts a month on Starter, 50 on Growth', 'Drafts stay private until you publish', 'Close and reopen jobs without using a new post'],
+    Icon: Send,
+    screen: <JobPostScreen />,
+  },
+  {
+    key: 'interviewer',
+    label: 'Brand your interviewer',
+    title: 'Interviewer settings',
+    body: 'Your applicants meet your interviewer, not ours. Give it a name and title, choose its voice, the interview language, tone and length, and list the focus areas every interview must cover.',
+    bullets: ['Name, title, voice and opening line', 'Arabic, English, or the candidate’s language', 'Growth: edit the persona, questions and playbook'],
+    Icon: Bot,
+    screen: <InterviewerSettingsScreen />,
+  },
+  {
+    key: 'pipeline',
+    label: 'Review ranked applicants',
+    title: 'Hiring dashboard',
+    body: 'Applicants arrive already interviewed and ranked by score. Move each person through applied, shortlisted, interview, offer or rejected, all in one place.',
+    bullets: ['Interview score next to every applicant', 'Pipeline stages per job', 'Monthly usage always visible in Billing'],
+    Icon: Users,
+    screen: <HiringDashboardScreen />,
+  },
+  {
+    key: 'report',
+    label: 'Decide with evidence',
+    title: 'Interview reports',
+    body: 'Every interview ends with a written report: an overall score, per-skill criteria, strengths, gaps to probe and the full transcript, so decisions rest on what was actually said.',
+    bullets: ['The same structured questions for every applicant', 'Scores per criterion, not just a gut feeling', 'Reports are visible only to the hiring company'],
+    Icon: ClipboardCheck,
+    screen: <ReportScreen />,
+  },
+]
+
+const CANDIDATE_FEATURES: ShowcaseItem[] = [
+  {
+    key: 'board',
+    label: 'Find verified jobs',
+    title: 'Job board',
+    body: 'Every listing comes from a company the Muwaazaf team has verified. Filter by role, location and work mode, and apply in one click with your profile.',
+    bullets: ['Only approved companies can post', 'Salary ranges and skills on each listing', 'One-click applications with an optional cover letter'],
+    Icon: Briefcase,
+    screen: <JobBoardScreen />,
+  },
+  {
+    key: 'interview',
+    label: 'Interview on your schedule',
+    title: 'Video interviews',
+    body: 'When a company asks you to interview, you do it by video in your browser, whenever suits you. Before that, practise against any job description and get a scored report.',
+    bullets: ['Spoken questions, one at a time, with live captions', 'Arabic or English', 'Free plan: 3 practice interviews a month; Pro: unlimited'],
+    Icon: Mic,
+    screen: <LiveInterviewScreen />,
+  },
+  {
+    key: 'cv',
+    label: 'Match your CV to the job',
+    title: 'CV matcher',
+    body: 'See how your CV scores against a job’s screening filters, which keywords are missing, and what to change before you apply.',
+    bullets: ['ATS-style match score', 'Missing and matched keywords', 'Tailored cover letters in one click'],
+    Icon: FileSearch,
+    screen: <CvMatchScreen />,
+  },
+  {
+    key: 'tracker',
+    label: 'Track every application',
+    title: 'Application tracker',
+    body: 'A simple board for every application, from applied to offer, so nothing slips while you are interviewing in several places.',
+    bullets: ['Status updates from companies on Muwaazaf', 'Notes and dates per application', 'Works for jobs found elsewhere too'],
+    Icon: ListTodo,
+    screen: <TrackerScreen />,
+  },
+]
+
 const CANDIDATE_TOOLS = [
-  { title: 'CV matcher', body: 'ATS score and keyword gaps against any job description.', Icon: FileSearch },
-  { title: 'Application tracker', body: 'A clean pipeline from applied to offer, with reminders.', Icon: ListTodo },
   { title: 'Salary benchmarks', body: 'Pay ranges by role and city to negotiate with data.', Icon: BarChart3 },
   { title: 'Labour-rights assistant', body: 'Answers grounded in Lebanese labour law.', Icon: Scale },
-  { title: 'Cover letters & prep', body: 'Role-specific letters and interview question banks.', Icon: Sparkles },
-  { title: 'Arabic and English', body: 'The whole workspace, Nadia included, in both languages.', Icon: Languages },
+  { title: 'Interview prep', body: 'Question banks and answers for your target role.', Icon: Sparkles },
+  { title: 'Arabic and English', body: 'The whole workspace in both languages.', Icon: Languages },
+]
+
+const COMPARISON: Array<{ label: string; values: [string | boolean, string | boolean, string | boolean] }> = [
+  { label: 'Job posts per month', values: ['10', '50', 'Unlimited'] },
+  { label: 'AI interviews per month', values: ['50', '300', 'Unlimited'] },
+  { label: 'Interviewer name, voice, language and tone', values: [true, true, true] },
+  { label: 'Focus areas and opening line', values: [true, true, true] },
+  { label: 'Edit persona, questions and playbook', values: [false, true, true] },
+  { label: 'API nodes to your ATS or HR system', values: [false, false, true] },
+  { label: 'Scored reports and transcripts', values: [true, true, true] },
 ]
 
 const FAQ = [
   {
+    q: 'How do I sign up as a company, and how as a job seeker?',
+    a: 'Both start at Get started. Choose “Hire talent” for a company account or “Find a job” for a candidate account. Use a different email for each. You sign in at the same page either way, and Muwaazaf takes you to the right dashboard.',
+  },
+  {
     q: 'Do I need a credit card for the free trial?',
-    a: 'No. Every new account starts a 14-day trial with no card. Candidates keep a free plan afterwards; companies choose a plan to keep publishing jobs.',
+    a: 'No. Company accounts start a 14-day Growth trial and candidates a 14-day Pro trial, without a card. Candidates then keep the free plan; companies choose a plan to keep posting jobs.',
   },
   {
-    q: 'How does Nadia interview candidates?',
-    a: 'Nadia runs a spoken video interview in the browser. She asks one question at a time, follows up on shallow answers and grounds every question in the job description. At the end she writes a scored report.',
+    q: 'What counts as an AI interview on a company plan?',
+    a: 'One interview per applicant per job each month. If an applicant restarts the same interview, it does not use another one. Practice interviews that candidates take on their own never count against a company.',
   },
   {
-    q: 'Can we use our own interview process?',
-    a: 'Yes. On the Growth plan your company gets its own interviewer: persona, questions and a hiring playbook you edit yourself. Enterprise workflows can call your HR systems through API nodes.',
+    q: 'Can we name the interviewer and choose how it sounds?',
+    a: 'Yes, on every company plan: its name and title, its voice, the interview language, the tone, the length, focus areas and an opening line. On Growth you can also edit the full workflow, including the persona and your hiring playbook.',
   },
   {
     q: 'Who can see interview reports?',
-    a: 'The candidate sees their own reports. A company sees reports only for candidates who applied to its jobs. Reports are generated on the server and cannot be edited by the browser.',
+    a: 'Candidates see their own reports. A company sees reports only for people who applied to its jobs. Company and candidate accounts are kept separate: neither can open the other side’s workspace.',
   },
 ]
 
@@ -121,6 +218,12 @@ function TrackToggle({ track, onChange }: { track: Track; onChange: (track: Trac
   )
 }
 
+function Cell({ value }: { value: string | boolean }) {
+  if (value === true) return <Check className="mx-auto h-4 w-4 text-el-black" aria-label="Included" />
+  if (value === false) return <Minus className="mx-auto h-4 w-4 text-el-warm-gray" aria-label="Not included" />
+  return <span className="font-semibold text-el-black">{value}</span>
+}
+
 export default function LandingPage() {
   const [flowTrack, setFlowTrack] = useState<Track>('company')
   const [priceTrack, setPriceTrack] = useState<Track>('company')
@@ -140,6 +243,7 @@ export default function LandingPage() {
             <a href="#companies" className="hover:text-el-black">For companies</a>
             <a href="#candidates" className="hover:text-el-black">For job seekers</a>
             <a href="#pricing" className="hover:text-el-black">Pricing</a>
+            <a href="#faq" className="hover:text-el-black">FAQ</a>
           </nav>
           <div className="flex items-center gap-3">
             <Link href="/login" className="hidden text-[14px] font-medium text-el-dark-gray hover:text-el-black sm:inline-flex">
@@ -156,32 +260,34 @@ export default function LandingPage() {
       </header>
 
       <main className="relative flex-1 pt-16">
-        {/* Hero */}
+        {/* Hero: the platform, both audiences, and a rotating look at the product. */}
         <section className="relative overflow-hidden">
           <div
             className="absolute inset-0 -z-10 opacity-60"
             style={{
               backgroundImage: 'radial-gradient(rgba(0,0,0,0.09) 1px, transparent 1px)',
               backgroundSize: '26px 26px',
-              maskImage: 'radial-gradient(ellipse at 30% 40%, black 30%, transparent 75%)',
+              maskImage: 'radial-gradient(ellipse at 50% 30%, black 30%, transparent 75%)',
             }}
           />
-          <div className="container mx-auto grid max-w-[1200px] items-center gap-14 px-6 pb-24 pt-16 lg:grid-cols-[1.1fr_0.9fr] lg:pb-32 lg:pt-24">
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}>
-              <span className="inline-flex items-center gap-2 rounded-full bg-el-near-white px-3 py-1 text-[12.5px] font-medium text-el-dark-gray ring-1 ring-black/[0.06]">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Meet Nadia, the AI interviewer
-              </span>
-              <h1 className="mt-6 text-5xl font-light leading-[1.03] tracking-[-0.02em] md:text-[68px]">
-                Hiring and job hunting,
+          <div className="container mx-auto max-w-[1200px] px-6 pb-24 pt-20 lg:pt-28">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              className="mx-auto max-w-3xl text-center"
+            >
+              <h1 className="text-5xl font-light leading-[1.04] tracking-[-0.02em] md:text-[72px]">
+                The hiring platform
                 <br />
-                <span className="text-el-warm-gray">one interview away.</span>
+                <span className="text-el-warm-gray">for both sides of the table.</span>
               </h1>
-              <p className="mt-7 max-w-xl text-[18px] leading-[1.6] text-el-dark-gray">
-                Companies post jobs and Nadia interviews every applicant by video, with a scored report
-                for each. Job seekers apply in one click, practise with Nadia, and walk into the real
-                interview prepared.
+              <p className="mx-auto mt-7 max-w-2xl text-[18px] leading-[1.6] text-el-dark-gray">
+                Companies post jobs, interview every applicant with their own AI interviewer and
+                shortlist from scored reports. Job seekers find verified jobs, apply in one click and
+                prepare with the tools that get them hired.
               </p>
-              <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
                 <Link
                   href="/signup?type=company"
                   className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-el-black px-6 text-[15px] font-semibold text-white shadow-el-card hover:bg-el-dark-gray"
@@ -196,30 +302,58 @@ export default function LandingPage() {
                   <Briefcase className="h-4 w-4" aria-hidden="true" /> I&apos;m looking for a job
                 </Link>
               </div>
-              <p className="mt-5 text-[13px] text-el-warm-gray">14-day free trial · No credit card · Arabic and English</p>
+              <p className="mt-5 text-[13px] text-el-warm-gray">
+                14-day free trial · No credit card · Arabic and English ·{' '}
+                <Link href="/login" className="font-medium text-el-dark-gray underline-offset-4 hover:underline">
+                  Sign in
+                </Link>
+              </p>
             </motion.div>
 
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.9, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              className="relative mx-auto w-full max-w-[440px]"
+              className="mx-auto mt-16 max-w-[860px]"
             >
-              <LiveInterviewScreen />
-              <div className="absolute -end-4 top-[34%] hidden sm:block lg:-end-24">
-                <ScoreCard />
-              </div>
+              <ScreenCarousel
+                items={[
+                  { key: 'dashboard', label: 'Hiring dashboard', screen: <HiringDashboardScreen /> },
+                  { key: 'board', label: 'Job board', screen: <JobBoardScreen /> },
+                  { key: 'report', label: 'Interview report', screen: <ReportScreen /> },
+                ]}
+              />
             </motion.div>
           </div>
         </section>
 
+        {/* What the platform gives each side, at a glance. */}
+        <section className="border-t bg-el-white py-14 shadow-el-inset-edge">
+          <div className="container mx-auto grid max-w-[1200px] gap-6 px-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { title: 'Verified companies', body: 'Every company is reviewed before it can post.', Icon: ShieldCheck },
+              { title: 'Every applicant interviewed', body: 'A consistent, structured interview for each one.', Icon: Mic },
+              { title: 'Scored, explainable reports', body: 'Criteria, strengths, gaps and the transcript.', Icon: ClipboardCheck },
+              { title: 'Arabic and English', body: 'Interviews and the whole workspace in both.', Icon: Languages },
+            ].map(({ title, body, Icon }) => (
+              <motion.div key={title} {...reveal} className="flex gap-3">
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-el-black" aria-hidden="true" />
+                <div>
+                  <p className="text-[15px] font-semibold">{title}</p>
+                  <p className="mt-1 text-[13.5px] leading-[1.55] text-el-dark-gray">{body}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
         {/* Marketplace loop */}
-        <section id="how" className="border-t bg-el-light-gray py-28 shadow-el-inset-edge">
+        <section id="how" className="scroll-mt-16 border-t bg-el-light-gray py-28 shadow-el-inset-edge">
           <div className="container mx-auto max-w-[1200px] px-6">
             <SectionHeading
               eyebrow="How it works"
-              title="One platform, two sides of the table."
-              body="Companies and job seekers meet on the same job board. Nadia sits in the middle and runs a fair, consistent interview for every application."
+              title="One job board. Two journeys."
+              body="Companies and job seekers meet on the same verified job board. Pick a side to see the steps."
             />
             <TrackToggle track={flowTrack} onChange={setFlowTrack} />
             <div className="relative grid gap-4 md:grid-cols-4">
@@ -248,109 +382,43 @@ export default function LandingPage() {
                 href={flowTrack === 'company' ? '/signup?type=company' : '/signup'}
                 className="inline-flex items-center gap-2 text-[14px] font-semibold text-el-black underline-offset-4 hover:underline"
               >
-                {flowTrack === 'company' ? 'Create a company account' : 'Create a candidate account'}
+                {flowTrack === 'company' ? 'Create a company account' : 'Create a job-seeker account'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </motion.div>
           </div>
         </section>
 
-        {/* For companies */}
-        <section id="companies" className="border-t py-28 shadow-el-inset-edge">
+        {/* For companies: interactive feature explorer. */}
+        <section id="companies" className="scroll-mt-16 border-t py-28 shadow-el-inset-edge">
           <div className="container mx-auto max-w-[1200px] px-6">
             <SectionHeading
               eyebrow="For companies"
-              title="Your hiring dashboard, with an interviewer built in."
-              body="Post jobs, watch applicants arrive already interviewed, and shortlist from ranked, evidence-based reports."
+              title="Everything from job post to shortlist."
+              body="A hiring workspace with an interviewer that carries your company’s name. Explore each part below."
             />
-            <div className="grid items-center gap-12 lg:grid-cols-[1.25fr_0.75fr]">
-              <motion.div {...reveal}>
-                <HiringDashboardScreen />
-              </motion.div>
-              <motion.ul {...reveal} className="space-y-6">
-                {[
-                  { title: 'Post once, reach every candidate', body: 'Approved companies publish straight to the Muwaazaf job board.', Icon: Send },
-                  { title: 'Every applicant interviewed', body: 'Nadia screens applicants by video, day or night, in Arabic or English.', Icon: Mic },
-                  { title: 'Decide with evidence', body: 'Ranked scores, per-skill criteria and full transcripts for each candidate.', Icon: ClipboardCheck },
-                ].map(({ title, body, Icon }) => (
-                  <li key={title} className="flex gap-4">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-el-near-white ring-1 ring-black/[0.06]">
-                      <Icon className="h-5 w-5 text-el-black" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 className="text-[16px] font-semibold">{title}</h3>
-                      <p className="mt-1 text-[14px] leading-[1.6] text-el-dark-gray">{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </motion.ul>
-            </div>
-
-            <div className="mt-24 grid items-center gap-12 lg:grid-cols-[0.75fr_1.25fr]">
-              <motion.div {...reveal} className="order-2 lg:order-1">
-                <span className="inline-flex items-center gap-2 rounded-full bg-el-black px-3 py-1 text-[12px] font-semibold text-white">
-                  <Workflow className="h-3.5 w-3.5" aria-hidden="true" /> Growth plan
-                </span>
-                <h3 className="mt-4 text-3xl font-light tracking-tight md:text-[40px] md:leading-[1.1]">
-                  Design your own interviewer.
-                </h3>
-                <p className="mt-4 text-[16px] leading-[1.6] text-el-dark-gray">
-                  Start from Nadia&apos;s template and tune the persona, the questions and the hiring
-                  playbook in a visual workflow. Test it before it goes live, and every applicant to
-                  your jobs meets your interviewer.
-                </p>
-                <ul className="mt-6 space-y-2 text-[14px] text-el-dark-gray">
-                  <li className="flex items-center gap-2"><Bot className="h-4 w-4" aria-hidden="true" /> Persona and tone per company</li>
-                  <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" aria-hidden="true" /> API keys stay with the platform, never in the browser</li>
-                  <li className="flex items-center gap-2"><Sparkles className="h-4 w-4" aria-hidden="true" /> Test runs before you publish</li>
-                </ul>
-              </motion.div>
-              <motion.div {...reveal} className="order-1 lg:order-2">
-                <WorkflowScreen />
-              </motion.div>
-            </div>
+            <FeatureShowcase items={COMPANY_FEATURES} />
+            <motion.div {...reveal} className="mt-12 flex justify-center">
+              <Link
+                href="/signup?type=company"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-el-black px-5 text-[14px] font-semibold text-white hover:bg-el-dark-gray"
+              >
+                Start a 14-day company trial <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </motion.div>
           </div>
         </section>
 
-        {/* For candidates */}
-        <section id="candidates" className="border-t bg-el-warm-stone/50 py-28 shadow-el-inset-edge">
+        {/* For job seekers: interactive feature explorer. */}
+        <section id="candidates" className="scroll-mt-16 border-t bg-el-warm-stone/50 py-28 shadow-el-inset-edge">
           <div className="container mx-auto max-w-[1200px] px-6">
             <SectionHeading
               eyebrow="For job seekers"
-              title="Apply, practise, and get hired."
-              body="Real jobs from verified companies, an interviewer you can practise with anytime, and the tools to close the gap."
+              title="Find the job. Ace the interview."
+              body="Real jobs from verified companies and the tools to stand out at every step."
             />
-            <div className="grid items-center gap-12 lg:grid-cols-2">
-              <motion.div {...reveal}>
-                <JobBoardScreen />
-              </motion.div>
-              <motion.div {...reveal} className="relative">
-                <div className="overflow-hidden rounded-[22px] bg-white shadow-el-card-full">
-                  <div className="relative h-[220px]">
-                    <Image
-                      src="/images/avatar/nadia/nadia-neutral.jpg"
-                      alt="Nadia ready for a practice interview"
-                      fill
-                      sizes="(min-width: 1024px) 560px, 90vw"
-                      className="object-cover object-[50%_22%]"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                    <p className="absolute bottom-4 start-5 text-[15px] font-semibold text-white">Practise with Nadia</p>
-                  </div>
-                  <div className="p-6">
-                    <p className="text-[14px] leading-[1.6] text-el-dark-gray">
-                      Spoken interviews for your target role, with a score, strengths and three things
-                      to fix after every session. The free plan includes three a month; Pro is unlimited.
-                    </p>
-                    <Link href="/signup" className="mt-4 inline-flex items-center gap-1 text-[14px] font-semibold text-el-black hover:underline">
-                      Start practising free <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-
-            <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <FeatureShowcase items={CANDIDATE_FEATURES} reverse />
+            <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {CANDIDATE_TOOLS.map(({ title, body, Icon }) => (
                 <motion.div key={title} {...reveal} className="rounded-[18px] bg-white p-6 shadow-el-card-full">
                   <Icon className="h-5 w-5 text-el-black" aria-hidden="true" />
@@ -359,24 +427,92 @@ export default function LandingPage() {
                 </motion.div>
               ))}
             </div>
+            <motion.div {...reveal} className="mt-12 flex justify-center">
+              <Link
+                href="/signup"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-el-black px-5 text-[14px] font-semibold text-white hover:bg-el-dark-gray"
+              >
+                Create a free account <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Trust */}
+        <section className="border-t py-24 shadow-el-inset-edge">
+          <div className="container mx-auto max-w-[1200px] px-6">
+            <SectionHeading eyebrow="Fair and private" title="Built for trust on both sides." />
+            <div className="grid gap-4 md:grid-cols-3">
+              {[
+                {
+                  title: 'The same interview for everyone',
+                  body: 'Every applicant to a job gets the same structure, focus areas and scoring criteria, so you compare like with like.',
+                  Icon: Scale,
+                },
+                {
+                  title: 'Separate workspaces',
+                  body: 'Company and candidate accounts are kept apart. Companies only ever see people who applied to their own jobs.',
+                  Icon: EyeOff,
+                },
+                {
+                  title: 'Secured by design',
+                  body: 'Reports are written on the server and cannot be edited from the browser. API keys never leave the platform.',
+                  Icon: Lock,
+                },
+              ].map(({ title, body, Icon }) => (
+                <motion.div key={title} {...reveal} className="rounded-[20px] bg-el-near-white p-7 ring-1 ring-black/[0.04]">
+                  <Icon className="h-5 w-5 text-el-black" aria-hidden="true" />
+                  <h3 className="mt-4 text-[17px] font-semibold">{title}</h3>
+                  <p className="mt-2 text-[14px] leading-[1.6] text-el-dark-gray">{body}</p>
+                </motion.div>
+              ))}
+            </div>
           </div>
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="border-t py-28 shadow-el-inset-edge">
+        <section id="pricing" className="scroll-mt-16 border-t bg-el-light-gray py-28 shadow-el-inset-edge">
           <div className="container mx-auto max-w-[1100px] px-6">
             <SectionHeading
               eyebrow="Pricing"
               title="Start free. Upgrade when it works for you."
-              body="Every account begins with a 14-day trial of the paid plan. No credit card required."
+              body="Every account begins with a 14-day trial of a paid plan. No credit card required."
             />
             <TrackToggle track={priceTrack} onChange={setPriceTrack} />
             <PlanGrid audience={priceTrack} mode="marketing" />
+
+            {priceTrack === 'company' ? (
+              <motion.div {...reveal} className="mt-14 overflow-x-auto rounded-[20px] bg-white shadow-el-card-full">
+                <table className="w-full min-w-[620px] text-[14px]">
+                  <caption className="sr-only">Company plan comparison</caption>
+                  <thead>
+                    <tr className="border-b border-black/[0.06] text-[13px] text-el-warm-gray">
+                      <th scope="col" className="p-4 text-start font-medium">Compare plans</th>
+                      <th scope="col" className="p-4 font-semibold text-el-black">Starter</th>
+                      <th scope="col" className="p-4 font-semibold text-el-black">Growth</th>
+                      <th scope="col" className="p-4 font-semibold text-el-black">Enterprise</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {COMPARISON.map((row) => (
+                      <tr key={row.label} className="border-b border-black/[0.04] last:border-0">
+                        <th scope="row" className="p-4 text-start font-normal text-el-dark-gray">{row.label}</th>
+                        {row.values.map((value, index) => (
+                          <td key={index} className="p-4 text-center">
+                            <Cell value={value} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </motion.div>
+            ) : null}
           </div>
         </section>
 
         {/* FAQ */}
-        <section className="border-t bg-el-light-gray py-24 shadow-el-inset-edge">
+        <section id="faq" className="scroll-mt-16 border-t py-24 shadow-el-inset-edge">
           <div className="container mx-auto max-w-[820px] px-6">
             <SectionHeading eyebrow="Questions" title="Good to know." />
             <div className="space-y-3">
@@ -399,7 +535,7 @@ export default function LandingPage() {
             <motion.h2 {...reveal} className="text-4xl font-light tracking-tight md:text-[60px] md:leading-[1.05]">
               Your next hire, or your next job,
               <br />
-              <span className="text-white/55">starts with one interview.</span>
+              <span className="text-white/55">starts here.</span>
             </motion.h2>
             <div className="mt-12 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/signup?type=company" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-el-black hover:bg-white/90">

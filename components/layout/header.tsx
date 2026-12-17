@@ -40,6 +40,23 @@ type DestinationKey = keyof Pick<
   | 'profile'
 >
 
+const COMPANY_DESTINATIONS = new Set<DestinationKey>(['company', 'jobs'])
+const CANDIDATE_DESTINATIONS = new Set<DestinationKey>([
+  'dashboard',
+  'jobs',
+  'tracker',
+  'scout',
+  'interviewAvatar',
+  'interviews',
+  'interviewPrep',
+  'skillsets',
+  'application',
+  'laborRights',
+  'benchmark',
+  'resources',
+  'profile',
+])
+
 const DESTINATIONS: Array<{ key: DestinationKey; href: string }> = [
   { key: 'dashboard', href: '/dashboard' },
   { key: 'company', href: '/company' },
@@ -62,7 +79,7 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   const router = useRouter()
   const { fullName, email, initials } = useUserProfile()
   const { t, lang, toggle } = useI18n()
-  const { isAdmin } = useAdminStatus()
+  const { isAdmin, account } = useAdminStatus()
   const [query, setQuery] = useState('')
   const [searchHint, setSearchHint] = useState('')
 
@@ -78,7 +95,9 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
     event.preventDefault()
     const needle = query.trim().toLowerCase()
     if (!needle) return
-    const destinations = isAdmin ? DESTINATIONS : DESTINATIONS.filter((item) => item.key !== 'studio')
+    // Each account type only searches its own side of the platform.
+    const audience = account?.accountType === 'company' ? COMPANY_DESTINATIONS : CANDIDATE_DESTINATIONS
+    const destinations = DESTINATIONS.filter((item) => isAdmin || audience.has(item.key))
     const match = destinations.find((item) => {
       const labels = [dictionaries.en.nav[item.key], dictionaries.ar.nav[item.key]]
       return labels.some((label) => label.toLowerCase().includes(needle))

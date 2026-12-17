@@ -1,3 +1,4 @@
+import { getAccountTypeForUser } from '@/lib/auth/account'
 import { withJsonGuard } from '@/lib/security/api-guard'
 import { apiError, json } from '@/lib/security/http'
 import { applyToJob, isJobsStoreConfigured } from '@/lib/jobs/store'
@@ -26,6 +27,10 @@ export const POST = withJsonGuard(
 
     if (!isJobsStoreConfigured()) {
       return apiError('Applications are not configured on this deployment.', 503)
+    }
+
+    if ((await getAccountTypeForUser(context.userId)) === 'company') {
+      return apiError('Company accounts cannot apply to jobs. Use a job-seeker account to apply.', 403)
     }
 
     const result = await applyToJob(id, context.userId, cleanOptional(data.coverLetter))

@@ -1,3 +1,4 @@
+import { getAccountTypeForUser } from '@/lib/auth/account'
 import { withGetGuard, withJsonGuard } from '@/lib/security/api-guard'
 import { apiError, json } from '@/lib/security/http'
 import {
@@ -38,6 +39,11 @@ export const POST = withJsonGuard(
     }
     if (!isJobsStoreConfigured()) {
       return apiError('Company profiles are not configured on this deployment.', 503)
+    }
+
+    // Candidate and company accounts are separate: only a company account can own a company.
+    if ((await getAccountTypeForUser(context.userId)) !== 'company') {
+      return apiError('This is a job-seeker account. Sign up as a company to start hiring.', 403)
     }
 
     const existing = await getCompanyForOwner(context.userId)

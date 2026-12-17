@@ -2,6 +2,7 @@ import { studioWorkflowSchema } from '@/lib/studio/schemas'
 import { createServiceClient } from '@/lib/supabase/admin'
 import type { JobRecord } from '@/lib/jobs/types'
 import type { StudioWorkflow } from '@/lib/studio/types'
+import { parseInterviewerSettings, type InterviewerSettings } from './settings'
 import type { CompanyInterviewer, JobInterviewerContext } from './types'
 
 type InterviewerRow = {
@@ -13,13 +14,18 @@ type InterviewerRow = {
   workflow: unknown
   enabled: boolean
   company_can_edit: boolean
+  /** Absent until migration 0006 is applied. */
+  settings?: unknown
   assigned_by: string | null
   created_at: string
   updated_at: string
 }
 
 type JobCompanyRow = JobRecord & {
-  companies: { name: string; status: string } | Array<{ name: string; status: string }> | null
+  companies:
+    | { name: string; status: string; owner_id: string }
+    | Array<{ name: string; status: string; owner_id: string }>
+    | null
 }
 
 function db() {
@@ -47,6 +53,7 @@ function toInterviewer(row: InterviewerRow): CompanyInterviewer | null {
     workflow: parsed.data,
     enabled: row.enabled,
     companyCanEdit: row.company_can_edit,
+    settings: parseInterviewerSettings(row.settings),
     assignedBy: row.assigned_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -137,6 +144,29 @@ export async function updateCompanyInterviewerContent(
   return interviewer
 }
 
+/** Saves the name, title and settings a company controls on any paid plan. */
+export async function updateCompanyInterviewerSettings(
+  companyId: string,
+  input: { name: string; tagline: string | null; settings: InterviewerSettings }
+): Promise<CompanyInterviewer> {
+  const { data, error } = await db()
+    .from('company_interviewers')
+    .update({
+      name: input.name,
+      tagline: input.tagline,
+      settings: input.settings,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('company_id', companyId)
+    .select('*')
+    .single()
+
+  if (error) throw error
+  const interviewer = toInterviewer(data as InterviewerRow)
+  if (!interviewer) throw new Error('The saved interviewer is invalid.')
+  return interviewer
+}
+
 export async function updateCompanyInterviewerFlags(
   companyId: string,
   input: { enabled?: boolean; companyCanEdit?: boolean }
@@ -172,7 +202,7 @@ export async function getInterviewerForJob(jobId: string): Promise<JobInterviewe
   // the server's source of truth for the role and job description.
   const { data, error } = await db()
     .from('jobs')
-    .select('*, companies!inner(name, status)')
+    .select('*, companies!inner(name, status, owner_id)')
     .eq('id', jobId)
     .eq('status', 'open')
     .eq('companies.status', 'approved')
@@ -188,6 +218,7 @@ export async function getInterviewerForJob(jobId: string): Promise<JobInterviewe
   return {
     companyId: job.company_id,
     companyName: company.name,
+    companyOwnerId: company.owner_id,
     job,
     interviewer: await getCompanyInterviewer(job.company_id),
   }

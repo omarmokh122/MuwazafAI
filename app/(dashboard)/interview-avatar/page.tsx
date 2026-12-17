@@ -39,6 +39,7 @@ type AgentMeta = {
   language: 'en' | 'ar'
   voiceRate: number
   maxTurns: number
+  voice?: string | null
 }
 
 type Alternative = { transcript: string }
@@ -79,8 +80,8 @@ const COPY = {
     history: 'My interview reports',
     jobLabel: 'Job description (optional)',
     jobPlaceholder:
-      'Paste the role’s requirements, responsibilities, and skills. Nadia will build technical questions from this.',
-    jobHint: 'Nadia turns the requirements and skills into role-specific technical questions.',
+      'Paste the role’s requirements, responsibilities, and skills. The interviewer will build technical questions from this.',
+    jobHint: 'The interviewer turns the requirements and skills into role-specific technical questions.',
     jobAttached: 'Tailored to',
     clearJob: 'Clear',
     criteria: 'Score breakdown',
@@ -92,10 +93,10 @@ const COPY = {
     starting: 'Connecting…',
     listening: 'Listening',
     callEnded: 'Interview ended',
-    waitingRoom: 'Nadia is ready to meet you',
-    thinkingLabel: 'Nadia is thinking',
+    waitingRoom: 'Your interviewer is ready to meet you',
+    thinkingLabel: 'is thinking',
     interviewingFor: 'Interviewing for',
-    nadiaTitle: 'Senior talent interviewer · Muwaazaf',
+    nadiaTitle: 'AI interviewer · Muwaazaf',
     thinking: 'Thinking',
     speaking: 'Speaking',
     idle: 'Ready',
@@ -138,8 +139,8 @@ const COPY = {
     history: 'تقارير مقابلاتي',
     jobLabel: 'وصف الوظيفة (اختياري)',
     jobPlaceholder:
-      'الصق متطلبات الوظيفة ومسؤولياتها ومهاراتها. ستبني نادية أسئلة تقنية من هذا الوصف.',
-    jobHint: 'تحوّل نادية المتطلبات والمهارات إلى أسئلة تقنية خاصة بالوظيفة.',
+      'الصق متطلبات الوظيفة ومسؤولياتها ومهاراتها. سيبني المحاور أسئلة تقنية من هذا الوصف.',
+    jobHint: 'يحوّل المحاور المتطلبات والمهارات إلى أسئلة تقنية خاصة بالوظيفة.',
     jobAttached: 'مخصصة لـ',
     clearJob: 'مسح',
     criteria: 'تفصيل الدرجات',
@@ -151,10 +152,10 @@ const COPY = {
     starting: 'جارٍ الاتصال…',
     listening: 'أستمع',
     callEnded: 'انتهت المقابلة',
-    waitingRoom: 'نادية جاهزة لمقابلتك',
-    thinkingLabel: 'نادية تفكّر',
+    waitingRoom: 'المحاور جاهز لمقابلتك',
+    thinkingLabel: 'يفكّر',
     interviewingFor: 'مقابلة لصالح',
-    nadiaTitle: 'مسؤولة توظيف أولى · موظّف',
+    nadiaTitle: 'محاور ذكي · موظّف',
     thinking: 'تفكّر',
     speaking: 'تتحدث',
     idle: 'جاهز',
@@ -329,6 +330,7 @@ export default function InterviewAvatarPage() {
     void voice.speak(text, {
       language: active?.language === 'ar' ? 'ar' : 'en',
       rate: active?.voiceRate ?? 1,
+      voice: active?.voice ?? null,
       onStart: () => setStatus('speaking'),
       onEnd: () => setStatus((current) => (current === 'speaking' ? 'idle' : current)),
     })
@@ -631,7 +633,7 @@ export default function InterviewAvatarPage() {
                       />
                     ))}
                   </span>
-                  {copy.thinkingLabel}
+                  {agent?.name ?? (lang === 'ar' ? 'المحاور' : 'Interviewer')} {copy.thinkingLabel}
                 </span>
               ) : status === 'speaking' ? (
                 <span className="absolute start-4 top-14 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-medium backdrop-blur">

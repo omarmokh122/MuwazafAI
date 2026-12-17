@@ -14,7 +14,7 @@ import {
   interviewerWorkflowIsReady,
   redactInterviewerForCompany,
 } from '@/lib/company-interviewer/workflow'
-import { companyCanCustomizeInterviewer } from '@/lib/billing/guards'
+import { companyCanBrandInterviewer, companyCanCustomizeInterviewer } from '@/lib/billing/guards'
 import { getCompanyForOwner } from '@/lib/jobs/store'
 import type { CompanyRecord } from '@/lib/jobs/types'
 import type { GuardContext } from '@/lib/security/api-guard'
@@ -115,8 +115,8 @@ export const POST = withJsonGuard(
     if (ownedCompany.status !== 'approved') {
       return apiError('Your company must be approved before creating its interviewer.', 403)
     }
-    if (!(await companyCanCustomizeInterviewer(ownedCompany.owner_id, false))) {
-      return apiError('A custom interviewer is part of the Growth plan. Upgrade in Billing.', 402)
+    if (!(await companyCanBrandInterviewer(ownedCompany.owner_id, false))) {
+      return apiError('Choose a company plan in Billing to create your interviewer.', 402)
     }
     if (await getCompanyInterviewer(ownedCompany.id)) {
       return apiError('Your company already has an interviewer.', 409)

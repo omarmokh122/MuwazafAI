@@ -1,4 +1,5 @@
 import type { JobRecord } from '@/lib/jobs/types'
+import type { InterviewerSettings } from './settings'
 import type { StudioWorkflow } from '@/lib/studio/types'
 
 export type CompanyInterviewer = {
@@ -10,6 +11,7 @@ export type CompanyInterviewer = {
   workflow: StudioWorkflow
   enabled: boolean
   companyCanEdit: boolean
+  settings: InterviewerSettings
   assignedBy: string | null
   createdAt: string
   updatedAt: string
@@ -26,6 +28,7 @@ export type CompanyInterviewerAgent = {
 export type JobInterviewerContext = {
   companyId: string
   companyName: string
+  companyOwnerId: string
   job: JobRecord
   interviewer: CompanyInterviewer | null
 }

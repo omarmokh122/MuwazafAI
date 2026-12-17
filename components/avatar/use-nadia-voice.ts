@@ -12,6 +12,8 @@ export type SpeechSignal = {
 type SpeakOptions = {
   language: 'en' | 'ar'
   rate?: number
+  /** A company's chosen voice; the server validates it. */
+  voice?: string | null
   onStart?: () => void
   onEnd?: () => void
 }
@@ -124,7 +126,10 @@ export function useNadiaVoice() {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: text.slice(0, 1_500) }),
+            body: JSON.stringify({
+              text: text.slice(0, 1_500),
+              ...(options.voice ? { voice: options.voice } : {}),
+            }),
             signal: controller.signal,
           })
           if (response.status === 503) serverVoiceRef.current = false

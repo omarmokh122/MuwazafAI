@@ -257,6 +257,7 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
               ) : null}
             </Link>
           ) : null}
+          {!isCompany ? (
           <Link
             href="/profile"
             onClick={() => setIsOpen && setIsOpen(false)}
@@ -277,6 +278,7 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
             />
             {t.nav.profile}
           </Link>
+          ) : null}
         </div>
 
         <div className="p-3 shadow-[rgba(0,0,0,0.06)_0px_-1px_0px_0px]">

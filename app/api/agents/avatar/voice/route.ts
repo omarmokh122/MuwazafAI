@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { interviewerVoiceSchema } from '@/lib/company-interviewer/settings'
 import { describeError, logEvent } from '@/lib/observability/logger'
 import { withJsonGuard } from '@/lib/security/api-guard'
 import { apiError } from '@/lib/security/http'
@@ -17,6 +18,8 @@ const TTS_TIMEOUT_MS = 20_000
 const voiceSchema = z
   .object({
     text: z.string().trim().min(1).max(1_500),
+    // Only voices offered to companies are accepted; anything else is rejected by the schema.
+    voice: interviewerVoiceSchema.optional(),
   })
   .strict()
 
@@ -26,27 +29,33 @@ type TtsResponse = {
   }>
 }
 
-function requestBody(text: string, legacyVoiceField: boolean) {
+function requestBody(text: string, voice: string, legacyVoiceField: boolean) {
   return {
     contents: [{ role: 'user', parts: [{ text, speech_metadata: { style: TTS_STYLE } }] }],
     generationConfig: {
       responseModalities: ['AUDIO'],
       speechConfig: {
         voiceConfig: legacyVoiceField
-          ? { prebuiltVoiceConfig: { voiceName: TTS_VOICE } }
-          : { voice: TTS_VOICE },
+          ? { prebuiltVoiceConfig: { voiceName: voice } }
+          : { voice },
       },
     },
   }
 }
 
-async function callTts(apiKey: string, text: string, legacyVoiceField: boolean, signal: AbortSignal) {
+async function callTts(
+  apiKey: string,
+  text: string,
+  voice: string,
+  legacyVoiceField: boolean,
+  signal: AbortSignal
+) {
   return fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(requestBody(text, legacyVoiceField)),
+      body: JSON.stringify(requestBody(text, voice, legacyVoiceField)),
       signal,
       cache: 'no-store',
     }
@@ -89,9 +98,9 @@ export const POST = withJsonGuard(
     const signal = AbortSignal.any([request.signal, timeout])
 
     try {
-      let response = await callTts(apiKey, data.text, false, signal)
+      let response = await callTts(apiKey, data.text, data.voice ?? TTS_VOICE, false, signal)
       // Older TTS models only accept the prebuiltVoiceConfig form.
-      if (response.status === 400) response = await callTts(apiKey, data.text, true, signal)
+      if (response.status === 400) response = await callTts(apiKey, data.text, data.voice ?? TTS_VOICE, true, signal)
       if (!response.ok) {
         await logEvent('warn', 'avatar_voice_failed', { status: response.status, model: TTS_MODEL })
         return apiError('Voice is unavailable right now.', 502)
