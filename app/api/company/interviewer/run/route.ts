@@ -1,5 +1,8 @@
 import { getCompanyInterviewer, isCompanyInterviewerStoreConfigured } from '@/lib/company-interviewer/store'
-import { interviewerWorkflowIsReady } from '@/lib/company-interviewer/workflow'
+import {
+  applyCompanyWorkflowEdits,
+  interviewerWorkflowIsReady,
+} from '@/lib/company-interviewer/workflow'
 import { getCompanyForOwner } from '@/lib/jobs/store'
 import { describeError, logEvent } from '@/lib/observability/logger'
 import { withJsonGuard } from '@/lib/security/api-guard'
@@ -40,7 +43,11 @@ export const POST = withJsonGuard(
     if (data.workflow.id !== interviewer.workflow.id) {
       return apiError('Test runs must use your assigned interviewer workflow.', 400)
     }
-    if (!interviewerWorkflowIsReady(data.workflow)) {
+    // Run the company's prompt edits, but with the stored API nodes and a platform model.
+    const merged = applyCompanyWorkflowEdits(data.workflow, interviewer.workflow)
+    if ('error' in merged) return apiError(merged.error, 400)
+    const workflow = merged.workflow
+    if (!interviewerWorkflowIsReady(workflow)) {
       return apiError(
         'Add an agent node with at least 40 characters of instructions before running.',
         400
@@ -58,9 +65,13 @@ export const POST = withJsonGuard(
 
         try {
           run = await executeWorkflow({
-            workflow: data.workflow,
+            workflow,
             input: data.input,
-            modelOverride: data.model,
+            // Only the temperature may be tuned; endpoints, keys and model ids stay platform-managed.
+            modelOverride:
+              typeof data.model?.temperature === 'number'
+                ? { temperature: data.model.temperature }
+                : undefined,
             emit: send,
             signal: request.signal,
           })

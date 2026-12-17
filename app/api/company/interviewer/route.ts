@@ -6,7 +6,11 @@ import {
   isCompanyInterviewerStoreConfigured,
   updateCompanyInterviewerContent,
 } from '@/lib/company-interviewer/store'
-import { interviewerWorkflowIsReady } from '@/lib/company-interviewer/workflow'
+import {
+  applyCompanyWorkflowEdits,
+  interviewerWorkflowIsReady,
+  redactInterviewerForCompany,
+} from '@/lib/company-interviewer/workflow'
 import { getCompanyForOwner } from '@/lib/jobs/store'
 import type { CompanyRecord } from '@/lib/jobs/types'
 import type { GuardContext } from '@/lib/security/api-guard'
@@ -35,7 +39,10 @@ export const GET = withGetGuard(
     if (owned instanceof Response) return owned
 
     const interviewer = await getCompanyInterviewer(owned.id)
-    return json({ company: owned, interviewer })
+    return json({
+      company: owned,
+      interviewer: interviewer ? redactInterviewerForCompany(interviewer) : null,
+    })
   }
 )
 
@@ -64,11 +71,9 @@ export const PUT = withJsonGuard(
       return apiError('Editing is not enabled for this workspace. Contact the platform team.', 403)
     }
 
-    const workflow = {
-      ...data.workflow,
-      id: existing.workflow.id,
-      createdAt: existing.workflow.createdAt,
-    }
+    const merged = applyCompanyWorkflowEdits(data.workflow, existing.workflow)
+    if ('error' in merged) return apiError(merged.error, 400)
+    const workflow = merged.workflow
 
     if (!interviewerWorkflowIsReady(workflow)) {
       return apiError(
@@ -84,6 +89,6 @@ export const PUT = withJsonGuard(
       workflow,
     })
 
-    return json({ interviewer })
+    return json({ interviewer: redactInterviewerForCompany(interviewer) })
   }
 )

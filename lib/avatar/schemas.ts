@@ -8,6 +8,7 @@ export const avatarTurnSchema = z
     role: text(120).optional(),
     jobId: z.string().uuid().optional(),
     jobDescription: z.string().trim().max(8_000).optional(),
+    sessionToken: z.string().max(1_000).optional(),
     transcript: z
       .array(
         z

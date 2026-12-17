@@ -1,5 +1,6 @@
-import type { StudioWorkflow } from '@/lib/studio/types'
-import type { CompanyInterviewerAgent } from './types'
+import { MODEL_PRESETS } from '@/lib/studio/models'
+import type { StudioNode, StudioWorkflow } from '@/lib/studio/types'
+import type { CompanyInterviewer, CompanyInterviewerAgent } from './types'
 
 export const MIN_INTERVIEWER_PERSONA_CHARS = 40
 
@@ -37,4 +38,69 @@ export function resolveInterviewerAgent(
 
 export function interviewerWorkflowIsReady(workflow: StudioWorkflow): boolean {
   return resolveInterviewerAgent(workflow) !== null
+}
+
+// Company-facing guardrails.
+//
+// The platform team builds interviewer workflows in Agent Studio and may wire HTTP nodes
+// with credentials. Companies can tune prompts, notes and layout, but HTTP nodes and the
+// model endpoint stay platform-managed: their secrets are never sent to the company, and
+// whatever the company submits for them is replaced with the stored configuration.
+
+export const MANAGED_SECRET_PLACEHOLDER = '[managed by the Muwaazaf team]'
+
+function redactNode(node: StudioNode): StudioNode {
+  if (node.kind !== 'http') return node
+  const config = { ...node.config }
+  if (config.headers?.trim()) config.headers = MANAGED_SECRET_PLACEHOLDER
+  if (config.requestBody?.trim()) config.requestBody = MANAGED_SECRET_PLACEHOLDER
+  return { ...node, config }
+}
+
+export function redactWorkflowForCompany(workflow: StudioWorkflow): StudioWorkflow {
+  return { ...workflow, nodes: workflow.nodes.map(redactNode) }
+}
+
+export function redactInterviewerForCompany(interviewer: CompanyInterviewer): CompanyInterviewer {
+  return { ...interviewer, workflow: redactWorkflowForCompany(interviewer.workflow) }
+}
+
+export function isCompanyModelAllowed(modelId: string): boolean {
+  return MODEL_PRESETS.some((preset) => preset.id === modelId && preset.provider === 'gemini')
+}
+
+export function applyCompanyWorkflowEdits(
+  incoming: StudioWorkflow,
+  stored: StudioWorkflow
+): { workflow: StudioWorkflow } | { error: string } {
+  if (!isCompanyModelAllowed(incoming.modelId)) {
+    return { error: 'Company interviewers run on the platform Gemini models. Choose a Gemini model.' }
+  }
+
+  const storedHttp = new Map(
+    stored.nodes.filter((node) => node.kind === 'http').map((node) => [node.id, node])
+  )
+
+  const nodes: StudioNode[] = []
+  for (const node of incoming.nodes) {
+    if (node.kind !== 'http') {
+      nodes.push(node)
+      continue
+    }
+    const original = storedHttp.get(node.id)
+    if (!original) {
+      return { error: 'API nodes are managed by the Muwaazaf team. Ask them to add or change one.' }
+    }
+    // Keep the company's layout, but always run the platform's request configuration.
+    nodes.push({ ...node, title: original.title, config: original.config })
+  }
+
+  return {
+    workflow: {
+      ...incoming,
+      id: stored.id,
+      createdAt: stored.createdAt,
+      nodes,
+    },
+  }
 }

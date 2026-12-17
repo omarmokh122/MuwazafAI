@@ -198,6 +198,7 @@ export default function InterviewAvatarPage() {
   const [jobTitle, setJobTitle] = useState<string | null>(null)
   const [companyName, setCompanyName] = useState<string | null>(null)
   const [jobDescription, setJobDescription] = useState('')
+  const sessionTokenRef = useRef<string | null>(null)
   const [savedReport, setSavedReport] = useState<{ id: string; createdAt: string } | null>(null)
   const [saveWarning, setSaveWarning] = useState('')
 
@@ -333,6 +334,7 @@ export default function InterviewAvatarPage() {
     transcript?: Message[]
   }): Promise<{
     reply?: string
+    sessionToken?: string
     agent?: AgentMeta
     evaluation?: AvatarEvaluation
     saved?: { id: string; createdAt: string } | null
@@ -342,11 +344,12 @@ export default function InterviewAvatarPage() {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, sessionToken: sessionTokenRef.current ?? undefined }),
     })
 
     const data = (await response.json().catch(() => ({}))) as {
       reply?: string
+      sessionToken?: string
       agent?: AgentMeta
       evaluation?: AvatarEvaluation
       saved?: { id: string; createdAt: string } | null
@@ -357,6 +360,7 @@ export default function InterviewAvatarPage() {
     if (!response.ok) {
       throw new Error(response.status === 503 ? copy.disabled : data.error || copy.error)
     }
+    if (data.sessionToken) sessionTokenRef.current = data.sessionToken
     return data
   }
 
@@ -370,6 +374,7 @@ export default function InterviewAvatarPage() {
     setSaveWarning('')
     setStatus('starting')
     stopSpeaking()
+    sessionTokenRef.current = null
 
     try {
       const data = await callAgent({

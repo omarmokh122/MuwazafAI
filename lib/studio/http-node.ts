@@ -1,8 +1,13 @@
+import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import { lookup } from 'node:dns/promises'
+import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
+import { request as httpsRequest } from 'node:https'
+import type { LookupFunction } from 'node:net'
 import type { StudioNodeConfig } from './types'
 
 const TIMEOUT_MS = 20_000
 const MAX_BODY_CHARS = 20_000
+const MAX_RESPONSE_BYTES = 1_000_000
 const MAX_HEADER_COUNT = 20
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'])
 const BLOCKED_HEADERS = new Set([
@@ -92,6 +97,84 @@ async function assertSafeUrl(raw: string): Promise<URL> {
     throw new Error('This host resolves to a private address and is blocked for safety.')
   }
   return url
+}
+
+// DNS is re-checked at connect time, inside the socket's own lookup, so the address that
+// was validated is the address that is dialled. A host that answers with a public IP
+// for the pre-flight check and a private one for the connection (DNS rebinding) is refused.
+const pinnedLookup: LookupFunction = (hostname, options, callback) => {
+  dnsLookup(hostname, { ...options, all: true, verbatim: true }, (error, addresses) => {
+    if (error) {
+      callback(error, '', 0)
+      return
+    }
+    const list = addresses as LookupAddress[]
+    if (!list.length || list.some((entry) => isPrivateAddress(entry.address))) {
+      callback(
+        Object.assign(new Error('This host resolves to a private address and is blocked for safety.'), {
+          code: 'EBLOCKED',
+        }),
+        '',
+        0
+      )
+      return
+    }
+    if (options.all) {
+      ;(callback as unknown as (error: null, addresses: LookupAddress[]) => void)(null, list)
+      return
+    }
+    callback(null, list[0].address, list[0].family)
+  })
+}
+
+type PinnedResponse = {
+  status: number
+  headers: IncomingHttpHeaders
+  /** Null when the body exceeded MAX_RESPONSE_BYTES and was not read. */
+  text: string | null
+}
+
+function pinnedRequest(
+  url: URL,
+  init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }
+): Promise<PinnedResponse> {
+  return new Promise((resolve, reject) => {
+    const send = url.protocol === 'https:' ? httpsRequest : httpRequest
+    const req = send(
+      url,
+      { method: init.method, headers: init.headers, lookup: pinnedLookup, signal: init.signal },
+      (res) => {
+        const status = res.statusCode ?? 0
+        const declared = Number(res.headers['content-length'] ?? '0')
+        if (
+          (status >= 300 && status < 400) ||
+          (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES)
+        ) {
+          res.destroy()
+          resolve({ status, headers: res.headers, text: null })
+          return
+        }
+
+        const chunks: Buffer[] = []
+        let received = 0
+        res.on('data', (chunk: Buffer) => {
+          received += chunk.length
+          if (received > MAX_RESPONSE_BYTES) {
+            res.destroy()
+            resolve({ status, headers: res.headers, text: null })
+            return
+          }
+          chunks.push(chunk)
+        })
+        res.on('end', () =>
+          resolve({ status, headers: res.headers, text: Buffer.concat(chunks).toString('utf8') })
+        )
+        res.on('error', reject)
+      }
+    )
+    req.on('error', reject)
+    req.end(init.body)
+  })
 }
 
 function substitute(template: string, context: HttpNodeContext, encode: boolean): string {
@@ -189,14 +272,7 @@ export async function runHttpNode(
   const combined = signal && anySignal ? anySignal([signal, timeout]) : timeout
 
   try {
-    const response = await fetch(url, {
-      method,
-      headers,
-      body,
-      redirect: 'manual',
-      signal: combined,
-      cache: 'no-store',
-    })
+    const response = await pinnedRequest(url, { method, headers, body, signal: combined })
 
     if (response.status >= 300 && response.status < 400) {
       return {
@@ -207,8 +283,7 @@ export async function runHttpNode(
       }
     }
 
-    const declared = Number(response.headers.get('content-length') ?? '0')
-    if (Number.isFinite(declared) && declared > 1_000_000) {
+    if (response.text === null) {
       return {
         ok: false,
         status: response.status,
@@ -217,17 +292,16 @@ export async function runHttpNode(
       }
     }
 
-    const text = await response.text()
-    const clipped = text.slice(0, MAX_BODY_CHARS)
+    const ok = response.status >= 200 && response.status < 300
     return {
-      ok: response.ok,
+      ok,
       status: response.status,
-      body: clipped,
-      error: response.ok ? undefined : `API returned HTTP ${response.status}.`,
+      body: response.text.slice(0, MAX_BODY_CHARS),
+      error: ok ? undefined : `API returned HTTP ${response.status}.`,
     }
   } catch (error) {
     const message =
-      error instanceof Error && error.name === 'TimeoutError'
+      timeout.aborted || (error instanceof Error && error.name === 'TimeoutError')
         ? 'The API did not respond within 20 seconds.'
         : error instanceof Error
           ? error.message

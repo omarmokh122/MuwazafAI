@@ -8,6 +8,13 @@ import {
   avatarTurnSchema,
   type AvatarEvaluation,
 } from '@/lib/avatar/schemas'
+import {
+  isInterviewSessionSigningConfigured,
+  issueInterviewSessionToken,
+  verifyInterviewSessionToken,
+  type InterviewSessionBinding,
+} from '@/lib/avatar/session-token'
+import { jobToDescription } from '@/lib/jobs/format'
 import { saveInterviewReport } from '@/lib/interviews/store'
 import { describeError, logEvent } from '@/lib/observability/logger'
 import { withJsonGuard } from '@/lib/security/api-guard'
@@ -112,8 +119,12 @@ export const POST = withJsonGuard(
       return apiError('Start the interview before continuing.', 400)
     }
 
-    const role = data.role || 'the target role in the candidate profile'
-    const jobDescription = data.jobDescription?.trim() || null
+    if (!isInterviewSessionSigningConfigured()) {
+      return apiError('The interviewer is not configured on this deployment.', 503)
+    }
+
+    let role = data.role || 'the target role in the candidate profile'
+    let jobDescription = data.jobDescription?.trim() || null
 
     let interviewer = {
       name: config.name,
@@ -124,25 +135,50 @@ export const POST = withJsonGuard(
     }
 
     if (data.jobId) {
+      let jobContext: Awaited<ReturnType<typeof getInterviewerForJob>>
       try {
-        const jobContext = await getInterviewerForJob(data.jobId)
-        if (jobContext?.interviewer?.enabled) {
-          const agent = resolveInterviewerAgent(jobContext.interviewer.workflow)
-          if (agent) {
-            interviewer = {
-              name: jobContext.interviewer.name || agent.name,
-              tagline: jobContext.interviewer.tagline || agent.tagline || config.tagline,
-              persona: agent.persona,
-              temperature: Math.min(1, Math.max(0, agent.temperature)),
-              company: { name: jobContext.companyName, notes: agent.notes },
-            }
-          }
-        }
+        jobContext = await getInterviewerForJob(data.jobId)
       } catch (error) {
         await logEvent('warn', 'company_interviewer_resolve_failed', {
           error: describeError(error),
         })
+        return apiError('This job could not be loaded. Please try again.', 503)
       }
+      if (!jobContext) return apiError('This job is no longer open for interviews.', 404)
+
+      // A job interview is scored against the job as the company published it, never
+      // against a role or description supplied by the browser.
+      role = jobContext.job.title
+      jobDescription = jobToDescription(jobContext.job, jobContext.companyName)
+
+      if (jobContext.interviewer?.enabled) {
+        const agent = resolveInterviewerAgent(jobContext.interviewer.workflow)
+        if (agent) {
+          interviewer = {
+            name: jobContext.interviewer.name || agent.name,
+            tagline: jobContext.interviewer.tagline || agent.tagline || config.tagline,
+            persona: agent.persona,
+            temperature: Math.min(1, Math.max(0, agent.temperature)),
+            company: { name: jobContext.companyName, notes: agent.notes },
+          }
+        }
+      }
+    }
+
+    const session: InterviewSessionBinding = {
+      subject: context.userId ?? (context.demo ? 'demo' : 'anonymous'),
+      jobId: data.jobId ?? null,
+      role,
+      jobDescription,
+    }
+
+    // Every turn after the opening one must continue the transcript the server signed.
+    const signedTurns = data.mode === 'reply' ? data.transcript.slice(0, -1) : data.transcript
+    if (
+      data.mode !== 'start' &&
+      !verifyInterviewSessionToken(data.sessionToken, session, signedTurns)
+    ) {
+      return apiError('This interview session is no longer valid. Please start a new interview.', 409)
     }
 
     try {
@@ -175,8 +211,10 @@ export const POST = withJsonGuard(
           aiRequestOptions()
         )
         await bumpAvatarStats('start')
+        const reply = clampModelText(result.response.text(), 4000)
         return json({
-          reply: clampModelText(result.response.text(), 4000),
+          reply,
+          sessionToken: issueInterviewSessionToken(session, [{ role: 'interviewer', text: reply }]),
           agent: {
             name: interviewer.name,
             tagline: interviewer.tagline,
@@ -196,7 +234,14 @@ export const POST = withJsonGuard(
         const chat = model.startChat({ history: toHistory(data.transcript.slice(0, -1)) })
         const result = await chat.sendMessage(last.text, aiRequestOptions())
         await bumpAvatarStats('turn')
-        return json({ reply: clampModelText(result.response.text(), 4000) })
+        const reply = clampModelText(result.response.text(), 4000)
+        return json({
+          reply,
+          sessionToken: issueInterviewSessionToken(session, [
+            ...data.transcript,
+            { role: 'interviewer', text: reply },
+          ]),
+        })
       }
 
       const transcriptText = data.transcript

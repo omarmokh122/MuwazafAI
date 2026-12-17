@@ -7,7 +7,10 @@ import {
   isCompanyInterviewerStoreConfigured,
 } from '@/lib/company-interviewer/store'
 import type { CompanyInterviewer } from '@/lib/company-interviewer/types'
-import { resolveInterviewerAgent } from '@/lib/company-interviewer/workflow'
+import {
+  redactInterviewerForCompany,
+  resolveInterviewerAgent,
+} from '@/lib/company-interviewer/workflow'
 import { getCompanyForOwner, isJobsStoreConfigured } from '@/lib/jobs/store'
 import type { CompanyRecord } from '@/lib/jobs/types'
 import { DEMO_COOKIE } from '@/lib/security/constants'
@@ -242,5 +245,10 @@ export default async function CompanyInterviewerPage() {
     )
   }
 
-  return <CompanyInterviewerEditor interviewer={interviewer} companyName={company.name} />
+  return (
+    <CompanyInterviewerEditor
+      interviewer={redactInterviewerForCompany(interviewer)}
+      companyName={company.name}
+    />
+  )
 }
