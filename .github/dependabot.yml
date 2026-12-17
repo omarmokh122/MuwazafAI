@@ -5,6 +5,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # eslint-config-next 16.x bundles eslint-plugin-react, which crashes on ESLint 10
+      # (context.getFilename was removed). Unblock when eslint-config-next supports it.
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      # Keep Node types on the runtime major (CI and Vercel run Node 24).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7 is the native compiler port; adopt it deliberately, not via a bot PR.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types:
