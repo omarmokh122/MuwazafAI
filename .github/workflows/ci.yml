@@ -22,7 +22,7 @@ jobs:
       DT_URL: ${{ secrets.DEPENDENCY_TRACK_URL }}
       DT_API_KEY: ${{ secrets.DEPENDENCY_TRACK_API_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -44,7 +44,7 @@ jobs:
         run: npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --output-file sbom.json --output-format json
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-${{ github.sha }}
           path: sbom.json
