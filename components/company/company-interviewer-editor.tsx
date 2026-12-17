@@ -268,11 +268,13 @@ export function CompanyInterviewerEditor({
               patchWorkflow((current) => ({ ...current, modelId }))
             }}
           >
-            {(catalog?.presets ?? []).map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
+            {(catalog?.presets ?? [])
+              .filter((preset) => preset.provider === 'gemini')
+              .map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
           </select>
         </div>
         <Button

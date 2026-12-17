@@ -1,3 +1,4 @@
+import { openJobBlockReason } from '@/lib/billing/guards'
 import { withGetGuard, withJsonGuard } from '@/lib/security/api-guard'
 import { apiError, json } from '@/lib/security/http'
 import {
@@ -62,6 +63,11 @@ export const PUT = withJsonGuard(
 
     const company = await getCompanyForOwner(context.userId)
     if (!company) return apiError('Company profile not found.', 404)
+
+    if (data.status === 'open') {
+      const blocked = await openJobBlockReason(context.userId, company.id, jobId)
+      if (blocked) return apiError(blocked, 402)
+    }
 
     const job = await updateCompanyJob(company.id, jobId, data)
     return json({ job })

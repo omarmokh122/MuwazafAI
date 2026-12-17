@@ -41,6 +41,27 @@ If you also want a custom interviewer per company, run
 
 Full behavior and test steps: `docs/portals.md` §4.
 
+### Migration 0005 — account types, plans and free trials
+
+Run `supabase/migrations/0005_account_types_and_plans.sql` after 0001–0004. It is additive and idempotent:
+
+- `profiles.account_type` (`candidate` | `company`), set at signup and blocked from client changes. Existing company owners are backfilled as `company`.
+- `subscriptions` (one row per account): plan, status, trial end, period end, and an upgrade request. Users can read their own row; all writes go through the server.
+- The new-user trigger starts a 14-day trial (`candidate_pro` or `company_growth`) and, for company signups, creates the pending company from the signup form.
+- Existing candidates are backfilled on `candidate_free`; existing companies get a fresh 14-day Growth trial.
+
+Plans, prices and limits live in `lib/billing/plans.ts`. There is no payment provider yet: admins activate plans at `/admin/billing`, and users request upgrades from `/billing`.
+
+| Plan | Open jobs | Practice interviews | Own interviewer |
+| --- | --- | --- | --- |
+| Candidate Free | — | 3 / month | — |
+| Candidate Pro ($9) | — | Unlimited | — |
+| Company Starter ($49) | 3 | — | — |
+| Company Growth ($149, 14-day trial) | 15 | — | Yes |
+| Company Enterprise | Unlimited | — | Yes |
+
+Interviews for a company's job never count against the candidate's limit. A company whose trial has ended cannot open new jobs; jobs already open stay open.
+
 ## 2. Confirm environment variables
 
 These must already exist in Vercel (Project → Settings → Environment Variables) from the auth setup:
@@ -48,6 +69,7 @@ These must already exist in Vercel (Project → Settings → Environment Variabl
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY` — required for the job board. Without it, `/jobs` and `/company` show a setup banner instead of data.
+- `GEMINI_TTS_MODEL` (optional, default `gemini-3.8-flash-tts`) and `GEMINI_TTS_VOICE` (optional, default `Sulafat`) — Nadia's natural voice. If the voice call fails, the interview falls back to the browser's voice.
 
 Redeploy after adding any variable.
 
@@ -63,13 +85,14 @@ Demo sessions can browse jobs but cannot apply. Applying requires a real account
 
 ## 4. Try the company flow
 
-1. Sign in with a separate account (one company profile per account).
-2. Open **Company** (`/company`) in the sidebar.
-3. Fill in the company profile form (name, website, industry, location, about) and submit.
+1. Go to `/signup?type=company` (or **I'm hiring** on the home page) and choose **Hire talent**. The company name, website and location create the pending company profile.
+2. After confirming the email, sign in: company accounts land on the **Hiring dashboard** (`/company`) with a hiring-only sidebar.
+3. If the profile was not created at signup, fill in the company profile form and submit.
 4. The status starts as **Pending review**. You cannot publish roles yet.
 5. An admin approves the company (next section). Refresh `/company` — the banner clears.
 6. Click **Post a role**: title, description, location, skills (comma-separated), employment type, work mode, salary range, currency, and visibility (`open` publishes immediately, `draft` keeps it private).
-7. Open one of your roles to see applicants, their cover letters, and move each candidate between stages: `applied` → `shortlisted` → `interview` → `offer` / `rejected`.
+7. Open one of your roles to see applicants, their cover letters, Nadia's score for each applicant (click it to open the full report at `/company/reports/<id>`), and move each candidate between stages: `applied` → `shortlisted` → `interview` → `offer` / `rejected`.
+8. On the Growth plan, open **AI interviewer** to start from Nadia's template and edit your own interviewer.
 
 ## 5. Approve companies as admin
 

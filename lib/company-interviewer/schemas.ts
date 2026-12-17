@@ -31,6 +31,10 @@ export const adminInterviewerActionSchema = z.discriminatedUnion('action', [
     .strict(),
 ])
 
+export const companyInterviewerCreateSchema = z
+  .object({ action: z.literal('create_from_template') })
+  .strict()
+
 export const companyInterviewerSaveSchema = z
   .object({
     name: z.string().trim().min(2).max(80),

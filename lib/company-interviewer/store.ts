@@ -1,5 +1,6 @@
 import { studioWorkflowSchema } from '@/lib/studio/schemas'
 import { createServiceClient } from '@/lib/supabase/admin'
+import type { JobRecord } from '@/lib/jobs/types'
 import type { StudioWorkflow } from '@/lib/studio/types'
 import type { CompanyInterviewer, JobInterviewerContext } from './types'
 
@@ -17,8 +18,7 @@ type InterviewerRow = {
   updated_at: string
 }
 
-type JobCompanyRow = {
-  company_id: string
+type JobCompanyRow = JobRecord & {
   companies: { name: string; status: string } | Array<{ name: string; status: string }> | null
 }
 
@@ -168,23 +168,27 @@ export async function deleteCompanyInterviewer(companyId: string): Promise<void>
 }
 
 export async function getInterviewerForJob(jobId: string): Promise<JobInterviewerContext | null> {
+  // Only open jobs at approved companies can be interviewed for; the job record is
+  // the server's source of truth for the role and job description.
   const { data, error } = await db()
     .from('jobs')
-    .select('company_id, companies!inner(name, status)')
+    .select('*, companies!inner(name, status)')
     .eq('id', jobId)
+    .eq('status', 'open')
     .eq('companies.status', 'approved')
     .maybeSingle()
 
   if (error) throw error
   if (!data) return null
 
-  const row = data as JobCompanyRow
-  const company = Array.isArray(row.companies) ? (row.companies[0] ?? null) : row.companies
+  const { companies, ...job } = data as JobCompanyRow
+  const company = Array.isArray(companies) ? (companies[0] ?? null) : companies
   if (!company) return null
 
   return {
-    companyId: row.company_id,
+    companyId: job.company_id,
     companyName: company.name,
-    interviewer: await getCompanyInterviewer(row.company_id),
+    job,
+    interviewer: await getCompanyInterviewer(job.company_id),
   }
 }

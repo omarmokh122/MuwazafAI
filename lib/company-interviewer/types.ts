@@ -1,3 +1,4 @@
+import type { JobRecord } from '@/lib/jobs/types'
 import type { StudioWorkflow } from '@/lib/studio/types'
 
 export type CompanyInterviewer = {
@@ -25,5 +26,6 @@ export type CompanyInterviewerAgent = {
 export type JobInterviewerContext = {
   companyId: string
   companyName: string
+  job: JobRecord
   interviewer: CompanyInterviewer | null
 }

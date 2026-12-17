@@ -2,12 +2,17 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { Clock, Lock, Workflow } from 'lucide-react'
 import { CompanyInterviewerEditor } from '@/components/company/company-interviewer-editor'
+import { CreateInterviewerButton } from '@/components/company/create-interviewer-button'
+import { companyCanCustomizeInterviewer } from '@/lib/billing/guards'
 import {
   getCompanyInterviewer,
   isCompanyInterviewerStoreConfigured,
 } from '@/lib/company-interviewer/store'
 import type { CompanyInterviewer } from '@/lib/company-interviewer/types'
-import { resolveInterviewerAgent } from '@/lib/company-interviewer/workflow'
+import {
+  redactInterviewerForCompany,
+  resolveInterviewerAgent,
+} from '@/lib/company-interviewer/workflow'
 import { getCompanyForOwner, isJobsStoreConfigured } from '@/lib/jobs/store'
 import type { CompanyRecord } from '@/lib/jobs/types'
 import { DEMO_COOKIE } from '@/lib/security/constants'
@@ -131,13 +136,29 @@ export default async function CompanyInterviewerPage() {
     )
   }
 
+  const canCustomize = await companyCanCustomizeInterviewer(
+    company.owner_id,
+    interviewer?.companyCanEdit ?? false
+  ).catch(() => interviewer?.companyCanEdit ?? false)
+
   if (!interviewer) {
     return (
-      <Notice title="Awaiting a workflow assignment.">
-        <p>
-          The platform team assigns a custom interview workflow to each hiring partner. Once yours
-          is assigned, it will appear here for review and editing.
-        </p>
+      <Notice title={canCustomize ? 'Create your interviewer.' : 'Awaiting a workflow assignment.'}>
+        {canCustomize ? (
+          <>
+            <p>
+              Your plan includes a custom interviewer. Start from Nadia&apos;s template, then tune
+              her persona, questions and playbook for your roles. Until then, Nadia interviews your
+              applicants with the platform defaults.
+            </p>
+            <CreateInterviewerButton />
+          </>
+        ) : (
+          <p>
+            Nadia interviews your applicants with the platform defaults. On the Growth plan you can
+            build your own interviewer here, or the Muwaazaf team can assign one for you.
+          </p>
+        )}
         <Link
           href="/company"
           className="mt-4 inline-flex h-10 items-center rounded-xl border border-el-border-light px-4 text-[12.5px] font-medium text-el-black hover:bg-el-near-white"
@@ -148,7 +169,7 @@ export default async function CompanyInterviewerPage() {
     )
   }
 
-  if (!interviewer.companyCanEdit) {
+  if (!canCustomize) {
     const agent = resolveInterviewerAgent(interviewer.workflow)
     return (
       <div className="space-y-4">
@@ -242,5 +263,10 @@ export default async function CompanyInterviewerPage() {
     )
   }
 
-  return <CompanyInterviewerEditor interviewer={interviewer} companyName={company.name} />
+  return (
+    <CompanyInterviewerEditor
+      interviewer={redactInterviewerForCompany(interviewer)}
+      companyName={company.name}
+    />
+  )
 }

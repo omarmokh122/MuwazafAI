@@ -21,6 +21,7 @@ export const PROTECTED_ROUTES = [
   '/skillsets',
   '/jobs',
   '/company',
+  '/billing',
   '/studio',
   '/admin',
   '/reset-password',

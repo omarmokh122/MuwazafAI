@@ -1,5 +1,6 @@
 'use client'
 
+import { toast } from 'sonner'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -164,7 +165,11 @@ export function CompanyWorkspace({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus }),
       })
-      if (!response.ok) return
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string }
+        toast.error(data.error || 'Could not change the job status.')
+        return
+      }
 
       setDetail((current) =>
         current ? { ...current, job: { ...current.job, status: nextStatus } } : current
@@ -477,6 +482,19 @@ export function CompanyWorkspace({
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
+                          {application.interview ? (
+                            <Link
+                              href={`/company/reports/${application.interview.reportId}`}
+                              title={application.interview.verdict}
+                              className="inline-flex items-center gap-1 rounded-full bg-el-black px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-el-dark-gray"
+                            >
+                              Nadia {application.interview.score}/100
+                            </Link>
+                          ) : (
+                            <span className="rounded-full bg-el-near-white px-2 py-0.5 text-[10.5px] text-el-warm-gray ring-1 ring-black/[0.05]">
+                              Not interviewed
+                            </span>
+                          )}
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${APPLICATION_STYLES[application.status]}`}
                           >
