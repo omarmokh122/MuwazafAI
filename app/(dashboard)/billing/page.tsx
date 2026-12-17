@@ -1,7 +1,11 @@
 import Link from 'next/link'
 import { BillingOverview, type BillingSummary } from '@/components/billing/billing-overview'
 import { getAccountState } from '@/lib/auth/account'
-import { countInterviewsThisMonth, countOpenJobs } from '@/lib/billing/store'
+import {
+  countCompanyInterviewsThisMonth,
+  countJobPostsThisMonth,
+  countPracticeInterviewsThisMonth,
+} from '@/lib/billing/store'
 import { getCompanyForOwner } from '@/lib/jobs/store'
 
 export const dynamic = 'force-dynamic'
@@ -27,26 +31,40 @@ export default async function BillingPage() {
   }
 
   const entitlement = account.entitlement
-  let usage: BillingSummary['usage'] = null
+  let usage: BillingSummary['usage'] = []
   try {
     if (account.accountType === 'company') {
       const company = await getCompanyForOwner(account.userId)
       if (company) {
-        usage = {
-          label: { en: 'Open jobs', ar: 'الوظائف المفتوحة' },
-          used: await countOpenJobs(company.id),
-          limit: entitlement?.limits.openJobs ?? null,
-        }
+        const [posts, interviews] = await Promise.all([
+          countJobPostsThisMonth(company.id),
+          countCompanyInterviewsThisMonth(company.id),
+        ])
+        usage = [
+          {
+            label: { en: 'Job posts this month', ar: 'إعلانات الوظائف هذا الشهر' },
+            used: posts,
+            limit: entitlement?.limits.jobPostsPerMonth ?? null,
+          },
+          {
+            label: { en: 'AI interviews this month', ar: 'المقابلات هذا الشهر' },
+            used: interviews,
+            limit: entitlement?.limits.companyInterviewsPerMonth ?? null,
+          },
+        ]
       }
     } else {
-      usage = {
-        label: { en: 'Practice interviews this month', ar: 'مقابلات التدريب هذا الشهر' },
-        used: await countInterviewsThisMonth(account.userId),
-        limit: entitlement?.limits.interviewsPerMonth ?? null,
-      }
+      usage = [
+        {
+          label: { en: 'Practice interviews this month', ar: 'مقابلات التدريب هذا الشهر' },
+          used: await countPracticeInterviewsThisMonth(account.userId),
+          limit: entitlement?.limits.practiceInterviewsPerMonth ?? null,
+        },
+      ]
     }
   } catch {
-    usage = null
+    // Usage meters need migration 0006; the plan details still render without them.
+    usage = []
   }
 
   const shown = entitlement?.plan ?? entitlement?.planOnRecord ?? null

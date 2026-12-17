@@ -9,6 +9,7 @@ import { getJobDetail, isJobsStoreConfigured } from '@/lib/jobs/store'
 import type { JobDetail } from '@/lib/jobs/store'
 import { isUuid } from '@/lib/jobs/types'
 import { ApplyForm } from '@/components/jobs/apply-form'
+import { getAccountState } from '@/lib/auth/account'
 import { Badge } from '@/components/ui/badge'
 
 export const dynamic = 'force-dynamic'
@@ -41,6 +42,7 @@ export default async function JobDetailPage({
 
   const cookieStore = await cookies()
   const demo = await verifyDemoToken(cookieStore.get(DEMO_COOKIE)?.value)
+  const viewerIsCompany = (await getAccountState()).accountType === 'company'
 
   let userId: string | undefined
   if (!demo) {
@@ -172,37 +174,55 @@ export default async function JobDetailPage({
         </div>
 
         <aside className="space-y-4">
-          <section className="rounded-2xl bg-white p-5 shadow-el-card ring-1 ring-black/[0.03]">
-            <h2 className="text-[15px] font-semibold text-el-black">Apply</h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-el-warm-gray">
-              Your application goes straight to {detail.companyName}.
-            </p>
-            <div className="mt-4">
-              <ApplyForm
-                jobId={detail.job.id}
-                applied={detail.applied}
-                applicationStatus={detail.applicationStatus}
-                demo={demo}
-              />
-            </div>
-          </section>
+          {viewerIsCompany ? (
+            <section className="rounded-2xl bg-white p-5 shadow-el-card ring-1 ring-black/[0.03]">
+              <h2 className="text-[15px] font-semibold text-el-black">Viewing as a company</h2>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-el-warm-gray">
+                This is how candidates see the listing. Manage your own jobs and applicants from your
+                hiring dashboard.
+              </p>
+              <Link
+                href="/company"
+                className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-xl bg-el-black px-4 text-[12.5px] font-semibold text-white hover:bg-el-dark-gray"
+              >
+                Open hiring dashboard
+              </Link>
+            </section>
+          ) : (
+            <>
+            <section className="rounded-2xl bg-white p-5 shadow-el-card ring-1 ring-black/[0.03]">
+              <h2 className="text-[15px] font-semibold text-el-black">Apply</h2>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-el-warm-gray">
+                Your application goes straight to {detail.companyName}.
+              </p>
+              <div className="mt-4">
+                <ApplyForm
+                  jobId={detail.job.id}
+                  applied={detail.applied}
+                  applicationStatus={detail.applicationStatus}
+                  demo={demo}
+                />
+              </div>
+            </section>
 
-          <section className="rounded-2xl bg-white p-5 shadow-el-card ring-1 ring-black/[0.03]">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-el-black">
-              <Mic className="h-4 w-4" aria-hidden="true" />
-              Practice the interview
-            </h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-el-warm-gray">
-              Nadia will interview you against this job description, score each round, and save the
-              report to your history.
-            </p>
-            <Link
-              href={`/interview-avatar?job=${detail.job.id}`}
-              className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-xl bg-el-black px-4 text-[12.5px] font-semibold text-white hover:bg-el-dark-gray"
-            >
-              Start a JD-based interview
-            </Link>
-          </section>
+            <section className="rounded-2xl bg-white p-5 shadow-el-card ring-1 ring-black/[0.03]">
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold text-el-black">
+                <Mic className="h-4 w-4" aria-hidden="true" />
+                Practice the interview
+              </h2>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-el-warm-gray">
+                The AI interviewer will question you on this job description, score each round, and save the
+                report to your history.
+              </p>
+              <Link
+                href={`/interview-avatar?job=${detail.job.id}`}
+                className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-xl bg-el-black px-4 text-[12.5px] font-semibold text-white hover:bg-el-dark-gray"
+              >
+                Start a JD-based interview
+              </Link>
+            </section>
+            </>
+          )}
 
           <section className="rounded-2xl border border-el-border-light bg-white p-3 text-[12px] text-el-warm-gray">
             <p className="flex items-center gap-1.5">

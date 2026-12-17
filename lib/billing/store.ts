@@ -186,31 +186,88 @@ export async function listSubscriptionsForAdmin(): Promise<AdminSubscriptionView
   }))
 }
 
-export async function countInterviewsThisMonth(userId: string): Promise<number> {
+function monthStart(): string {
   const start = new Date()
   start.setUTCDate(1)
   start.setUTCHours(0, 0, 0, 0)
+  return start.toISOString()
+}
 
+/** Practice interviews the candidate started this calendar month. */
+export async function countPracticeInterviewsThisMonth(userId: string): Promise<number> {
   const { count, error } = await db()
-    .from('interview_reports')
+    .from('interview_usage')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
-    .is('job_id', null)
-    .gte('created_at', start.toISOString())
-
+    .eq('kind', 'practice')
+    .gte('created_at', monthStart())
   if (error) throw error
   return count ?? 0
 }
 
-export async function countOpenJobs(companyId: string, excludeJobId?: string): Promise<number> {
+/**
+ * AI interviews a company used this calendar month: one per applicant and job, so a
+ * candidate retrying the same interview does not use up more of the company's quota.
+ */
+export async function countCompanyInterviewsThisMonth(companyId: string): Promise<number> {
+  const { data, error } = await db()
+    .from('interview_usage')
+    .select('user_id, job_id')
+    .eq('company_id', companyId)
+    .eq('kind', 'job')
+    .gte('created_at', monthStart())
+    .limit(20_000)
+  if (error) throw error
+  const pairs = new Set((data ?? []).map((row) => `${row.user_id}:${row.job_id}`))
+  return pairs.size
+}
+
+/** How many times this candidate started this job's interview this month. */
+export async function countJobInterviewAttempts(userId: string, jobId: string): Promise<number> {
+  const { count, error } = await db()
+    .from('interview_usage')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('job_id', jobId)
+    .gte('created_at', monthStart())
+  if (error) throw error
+  return count ?? 0
+}
+
+export async function recordInterviewUsage(input: {
+  userId: string
+  kind: 'practice' | 'job'
+  jobId?: string | null
+  companyId?: string | null
+}): Promise<void> {
+  const { error } = await db().from('interview_usage').insert({
+    user_id: input.userId,
+    kind: input.kind,
+    job_id: input.jobId ?? null,
+    company_id: input.companyId ?? null,
+  })
+  if (error) throw error
+}
+
+/** Jobs the company published (first opened) this calendar month. */
+export async function countJobPostsThisMonth(companyId: string, excludeJobId?: string): Promise<number> {
   let query = db()
     .from('jobs')
     .select('id', { count: 'exact', head: true })
     .eq('company_id', companyId)
-    .eq('status', 'open')
+    .gte('published_at', monthStart())
   if (excludeJobId) query = query.neq('id', excludeJobId)
-
   const { count, error } = await query
   if (error) throw error
   return count ?? 0
+}
+
+export async function jobWasPublished(jobId: string): Promise<boolean> {
+  const { data, error } = await db()
+    .from('jobs')
+    .select('published_at')
+    .eq('id', jobId)
+    .maybeSingle()
+  if (error) throw error
+  return Boolean((data as { published_at: string | null } | null)?.published_at)
 }

@@ -4,11 +4,16 @@ import {
   Briefcase,
   Building2,
   CheckCircle2,
+  Circle,
+  Clock,
+  FileSearch,
+  Languages,
   FileText,
   MapPin,
   NotebookPen,
   Sparkles,
   Users,
+  Volume2,
 } from 'lucide-react'
 
 // Product screens for the marketing page, drawn with the same components and tokens
@@ -40,14 +45,19 @@ export function BrowserFrame({
   )
 }
 
-export function LiveInterviewScreen() {
+export function LiveInterviewScreen({
+  name = 'Sara',
+  subtitle = 'Cedar Labs · Backend Engineer',
+}: {
+  name?: string
+  subtitle?: string
+}) {
   return (
     <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[22px] bg-[#0e0e15] text-white shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)]">
       <Image
         src="/images/avatar/nadia/nadia-talk-mid.jpg"
-        alt="Nadia, Muwaazaf's AI interviewer, on a video interview"
+        alt="An AI interviewer on a live video interview"
         fill
-        priority
         sizes="(min-width: 1024px) 460px, 90vw"
         className="object-cover object-top"
       />
@@ -77,8 +87,8 @@ export function LiveInterviewScreen() {
         </p>
         <div className="flex items-end justify-between">
           <div>
-            <p className="text-[15px] font-semibold">Nadia</p>
-            <p className="text-[11.5px] text-white/65">Interviewing for Backend Engineer</p>
+            <p className="text-[15px] font-semibold">{name}</p>
+            <p className="text-[11.5px] text-white/65">{subtitle}</p>
           </div>
           <span className="rounded-md bg-white/10 px-2 py-1 text-[10.5px] text-white/75">HD</span>
         </div>
@@ -160,7 +170,7 @@ export function HiringDashboardScreen() {
             {[
               { label: 'Open jobs', value: '4' },
               { label: 'Applicants', value: '38' },
-              { label: 'Interviewed by Nadia', value: '27' },
+              { label: 'AI interviews', value: '27 / 50' },
             ].map((stat) => (
               <div key={stat.label} className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
                 <p className="text-[10.5px] text-el-warm-gray">{stat.label}</p>
@@ -234,7 +244,7 @@ export function WorkflowScreen() {
   const nodes = [
     { title: 'Job & CV', Icon: FileText, x: 'left-[4%]', y: 'top-[16%]' },
     { title: 'Playbook', Icon: NotebookPen, x: 'left-[4%]', y: 'top-[60%]' },
-    { title: 'Nadia · interviewer', Icon: Sparkles, x: 'left-[38%]', y: 'top-[38%]', primary: true },
+    { title: 'Sara · interviewer', Icon: Sparkles, x: 'left-[38%]', y: 'top-[38%]', primary: true },
     { title: 'Scored report', Icon: CheckCircle2, x: 'left-[72%]', y: 'top-[38%]' },
   ]
   return (
@@ -261,6 +271,195 @@ export function WorkflowScreen() {
         ))}
         <div className="absolute bottom-3 start-3 flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10.5px] text-el-dark-gray shadow-el-card">
           <Users className="h-3 w-3" aria-hidden="true" /> Used for every applicant to your jobs
+        </div>
+      </div>
+    </BrowserFrame>
+  )
+}
+
+export function JobPostScreen() {
+  return (
+    <BrowserFrame url="muwaazaf.app/company · New job">
+      <div className="space-y-3 bg-el-light-gray p-4 text-el-black">
+        <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+          <p className="text-[10.5px] text-el-warm-gray">Job title</p>
+          <p className="mt-0.5 text-[13px] font-semibold">Backend Engineer</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-[11.5px]">
+          {[
+            ['Location', 'Beirut'],
+            ['Work mode', 'Hybrid'],
+            ['Salary', '$1.8k–2.4k'],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.04]">
+              <p className="text-[10px] text-el-warm-gray">{label}</p>
+              <p className="mt-0.5 font-medium">{value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+          <p className="text-[10.5px] text-el-warm-gray">Required skills</p>
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {['Python', 'PostgreSQL', 'REST APIs', 'Docker'].map((tag) => (
+              <span key={tag} className="rounded-full bg-el-near-white px-2 py-0.5 text-[10.5px] ring-1 ring-black/[0.05]">
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-between rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+          <p className="text-[11.5px] text-el-dark-gray">
+            Job posts this month <span className="font-semibold text-el-black">3 / 10</span>
+          </p>
+          <span className="rounded-md bg-el-black px-3 py-1.5 text-[11px] font-semibold text-white">Publish to job board</span>
+        </div>
+      </div>
+    </BrowserFrame>
+  )
+}
+
+export function InterviewerSettingsScreen() {
+  return (
+    <BrowserFrame url="muwaazaf.app/company/interviewer">
+      <div className="grid grid-cols-[1fr_128px] gap-3 bg-el-light-gray p-4 text-el-black">
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.04]">
+              <p className="text-[10px] text-el-warm-gray">Interviewer name</p>
+              <p className="mt-0.5 text-[12.5px] font-semibold">Sara</p>
+            </div>
+            <div className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.04]">
+              <p className="text-[10px] text-el-warm-gray">Title</p>
+              <p className="mt-0.5 truncate text-[12.5px] font-semibold">Talent partner</p>
+            </div>
+          </div>
+          {[
+            { label: 'Voice', Icon: Volume2, options: ['Warm', 'Firm', 'Clear'], active: 'Warm' },
+            { label: 'Language', Icon: Languages, options: ['Auto', 'English', 'Arabic'], active: 'Arabic' },
+            { label: 'Tone', Icon: Sparkles, options: ['Warm', 'Balanced', 'Rigorous'], active: 'Balanced' },
+          ].map(({ label, Icon, options, active }) => (
+            <div key={label} className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.04]">
+              <p className="flex items-center gap-1 text-[10px] text-el-warm-gray">
+                <Icon className="h-3 w-3" aria-hidden="true" /> {label}
+              </p>
+              <div className="mt-1.5 flex gap-1">
+                {options.map((option) => (
+                  <span
+                    key={option}
+                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-medium ${
+                      option === active ? 'bg-el-black text-white' : 'bg-el-near-white text-el-dark-gray'
+                    }`}
+                  >
+                    {option}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="relative overflow-hidden rounded-xl bg-[#0e0e15]">
+          <Image src="/images/avatar/nadia/nadia-neutral.jpg" alt="" fill sizes="128px" className="object-cover object-[50%_22%]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 p-2 text-white">
+            <p className="text-[12px] font-semibold">Sara</p>
+            <p className="text-[9.5px] text-white/70">Cedar Labs</p>
+          </div>
+        </div>
+      </div>
+    </BrowserFrame>
+  )
+}
+
+export function ReportScreen() {
+  return (
+    <BrowserFrame url="muwaazaf.app/company/reports">
+      <div className="grid gap-3 bg-el-light-gray p-4 text-el-black sm:grid-cols-[auto_1fr]">
+        <ScoreCard />
+        <div className="space-y-2.5">
+          <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-emerald-700">Strengths</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-el-dark-gray">
+              Clear ownership of the PostgreSQL migration; quantified results (40% faster writes).
+            </p>
+          </div>
+          <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-amber-700">To probe</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-el-dark-gray">
+              Limited on-call experience; ask about incident response in the next round.
+            </p>
+          </div>
+          <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-el-warm-gray">Transcript</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-el-dark-gray">
+              <span className="font-semibold text-el-black">Sara:</span> How did you keep writes safe during the cut-over?
+            </p>
+          </div>
+        </div>
+      </div>
+    </BrowserFrame>
+  )
+}
+
+export function TrackerScreen() {
+  const columns = [
+    { stage: 'Applied', items: ['Data Analyst · Harbor'] },
+    { stage: 'Interviewed', items: ['Backend Eng. · Cedar', 'QA Lead · Olive'] },
+    { stage: 'Offer', items: ['Product Designer · Olive'] },
+  ]
+  return (
+    <BrowserFrame url="muwaazaf.app/tracker">
+      <div className="grid grid-cols-3 gap-2 bg-el-light-gray p-4 text-el-black">
+        {columns.map((column) => (
+          <div key={column.stage} className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.04]">
+            <p className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-el-warm-gray">
+              <Circle className="h-2.5 w-2.5" aria-hidden="true" /> {column.stage}
+            </p>
+            <div className="mt-2 space-y-1.5">
+              {column.items.map((item) => (
+                <div key={item} className="rounded-lg bg-el-near-white p-2 text-[11px] font-medium ring-1 ring-black/[0.04]">
+                  {item}
+                  <p className="mt-0.5 flex items-center gap-1 text-[9.5px] font-normal text-el-warm-gray">
+                    <Clock className="h-2.5 w-2.5" aria-hidden="true" /> 2 days ago
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </BrowserFrame>
+  )
+}
+
+export function CvMatchScreen() {
+  return (
+    <BrowserFrame url="muwaazaf.app/scout">
+      <div className="space-y-3 bg-el-light-gray p-4 text-el-black">
+        <div className="flex items-center gap-4 rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+          <div className="relative flex h-16 w-16 items-center justify-center rounded-full" style={{ background: 'conic-gradient(#111 0 78%, #e5e5e5 78% 100%)' }}>
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[15px] font-semibold">78</span>
+          </div>
+          <div>
+            <p className="flex items-center gap-1 text-[12.5px] font-semibold">
+              <FileSearch className="h-3.5 w-3.5" aria-hidden="true" /> ATS match for Backend Engineer
+            </p>
+            <p className="mt-0.5 text-[11px] text-el-warm-gray">Add 3 keywords to pass most screening filters.</p>
+          </div>
+        </div>
+        <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+          <p className="text-[10.5px] text-el-warm-gray">Missing keywords</p>
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {['Docker', 'CI/CD', 'Redis'].map((tag) => (
+              <span key={tag} className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] text-amber-800 ring-1 ring-amber-600/15">
+                {tag}
+              </span>
+            ))}
+            {['Python', 'PostgreSQL', 'REST APIs'].map((tag) => (
+              <span key={tag} className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] text-emerald-800 ring-1 ring-emerald-600/15">
+                {tag} ✓
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </BrowserFrame>

@@ -1,4 +1,4 @@
-import { openJobBlockReason } from '@/lib/billing/guards'
+import { jobPostBlockReason } from '@/lib/billing/guards'
 import { withGetGuard, withJsonGuard } from '@/lib/security/api-guard'
 import { apiError, json } from '@/lib/security/http'
 import {
@@ -52,7 +52,7 @@ export const POST = withJsonGuard(
     }
 
     if (data.status === 'open') {
-      const blocked = await openJobBlockReason(context.userId, company.id)
+      const blocked = await jobPostBlockReason(context.userId, company.id)
       if (blocked) return apiError(blocked, 402)
     }
 

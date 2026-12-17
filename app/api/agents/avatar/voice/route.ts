@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { interviewerVoiceSchema } from '@/lib/company-interviewer/settings'
 import { describeError, logEvent } from '@/lib/observability/logger'
 import { withJsonGuard } from '@/lib/security/api-guard'
 import { apiError } from '@/lib/security/http'
@@ -11,12 +12,21 @@ export const maxDuration = 30
 // route fails, the browser falls back to its built-in speech synthesis.
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-tts'
 const TTS_VOICE = process.env.GEMINI_TTS_VOICE?.trim() || 'Sulafat'
-const TTS_STYLE = 'warm, calm and professional, like an experienced recruiter in a video interview'
+// Delivery matters as much as wording: candidates rate AI interviews as less natural
+// than human ones (Henkel & Jabarian, 2025), so the voice is asked to sound conversational.
+const TTS_STYLES = {
+  warm: 'Speak like a friendly, experienced recruiter on a video call: relaxed pace, warm and encouraging, natural pauses between sentences, a light smile in the voice, and natural rising intonation on questions. Conversational, never like reading a script.',
+  balanced: 'Speak like an experienced recruiter on a video call: calm, friendly and clear, a natural conversational pace with short pauses between sentences, and natural intonation on questions. Never sound like reading a script.',
+  rigorous: 'Speak like a senior hiring manager on a video call: calm, focused and precise, measured pace, respectful and friendly, natural intonation on questions. Never sound like reading a script.',
+} as const
 const TTS_TIMEOUT_MS = 20_000
 
 const voiceSchema = z
   .object({
     text: z.string().trim().min(1).max(1_500),
+    // Only voices offered to companies are accepted; anything else is rejected by the schema.
+    voice: interviewerVoiceSchema.optional(),
+    tone: z.enum(['warm', 'balanced', 'rigorous']).optional(),
   })
   .strict()
 
@@ -26,27 +36,34 @@ type TtsResponse = {
   }>
 }
 
-function requestBody(text: string, legacyVoiceField: boolean) {
+function requestBody(text: string, voice: string, style: string, legacyVoiceField: boolean) {
   return {
-    contents: [{ role: 'user', parts: [{ text, speech_metadata: { style: TTS_STYLE } }] }],
+    contents: [{ role: 'user', parts: [{ text, speech_metadata: { style } }] }],
     generationConfig: {
       responseModalities: ['AUDIO'],
       speechConfig: {
         voiceConfig: legacyVoiceField
-          ? { prebuiltVoiceConfig: { voiceName: TTS_VOICE } }
-          : { voice: TTS_VOICE },
+          ? { prebuiltVoiceConfig: { voiceName: voice } }
+          : { voice },
       },
     },
   }
 }
 
-async function callTts(apiKey: string, text: string, legacyVoiceField: boolean, signal: AbortSignal) {
+async function callTts(
+  apiKey: string,
+  text: string,
+  voice: string,
+  style: string,
+  legacyVoiceField: boolean,
+  signal: AbortSignal
+) {
   return fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(requestBody(text, legacyVoiceField)),
+      body: JSON.stringify(requestBody(text, voice, style, legacyVoiceField)),
       signal,
       cache: 'no-store',
     }
@@ -89,9 +106,10 @@ export const POST = withJsonGuard(
     const signal = AbortSignal.any([request.signal, timeout])
 
     try {
-      let response = await callTts(apiKey, data.text, false, signal)
+      const style = TTS_STYLES[data.tone ?? 'balanced']
+      let response = await callTts(apiKey, data.text, data.voice ?? TTS_VOICE, style, false, signal)
       // Older TTS models only accept the prebuiltVoiceConfig form.
-      if (response.status === 400) response = await callTts(apiKey, data.text, true, signal)
+      if (response.status === 400) response = await callTts(apiKey, data.text, data.voice ?? TTS_VOICE, style, true, signal)
       if (!response.ok) {
         await logEvent('warn', 'avatar_voice_failed', { status: response.status, model: TTS_MODEL })
         return apiError('Voice is unavailable right now.', 502)

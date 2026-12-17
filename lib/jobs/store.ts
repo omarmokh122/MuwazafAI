@@ -478,3 +478,15 @@ export async function reviewCompany(
   if (error) throw error
   return (data as CompanyRecord | null) ?? null
 }
+
+/** Whether the candidate has applied to this job (job interviews count against the company's plan). */
+export async function hasAppliedToJob(candidateId: string, jobId: string): Promise<boolean> {
+  const { data, error } = await db()
+    .from('applications')
+    .select('id')
+    .eq('job_id', jobId)
+    .eq('candidate_id', candidateId)
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}

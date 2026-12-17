@@ -14,11 +14,15 @@ export type PlanId =
 export type SubscriptionStatus = 'trialing' | 'active' | 'expired' | 'canceled'
 
 export type PlanLimits = {
-  /** Completed Nadia interviews per calendar month. null = unlimited. */
-  interviewsPerMonth: number | null
-  /** Jobs that can be open on the job board at once. null = unlimited. */
-  openJobs: number | null
-  /** The company can edit its own interviewer workflow. */
+  /** Candidate practice interviews per calendar month. null = unlimited. */
+  practiceInterviewsPerMonth: number | null
+  /** Jobs a company can publish to the job board per calendar month. null = unlimited. */
+  jobPostsPerMonth: number | null
+  /** AI interviews a company's applicants can take per calendar month. null = unlimited. */
+  companyInterviewsPerMonth: number | null
+  /** The company can name and configure its interviewer (voice, language, tone, focus). */
+  brandInterviewer: boolean
+  /** The company can edit its interviewer's full workflow (persona, playbook). */
   customInterviewer: boolean
 }
 
@@ -37,6 +41,13 @@ export type Plan = {
 
 export const TRIAL_DAYS = 14
 
+const CANDIDATE_LIMITS = {
+  jobPostsPerMonth: 0,
+  companyInterviewsPerMonth: 0,
+  brandInterviewer: false,
+  customInterviewer: false,
+} as const
+
 export const PLANS: Plan[] = [
   {
     id: 'candidate_free',
@@ -48,18 +59,18 @@ export const PLANS: Plan[] = [
     features: {
       en: [
         'Job board and one-click applications',
-        '3 interviews with Nadia every month',
+        '3 AI practice interviews every month',
         'CV matcher, skills explorer and tracker',
         'Labour-rights assistant',
       ],
       ar: [
         'لوحة الوظائف والتقديم بنقرة واحدة',
-        '٣ مقابلات مع نادية شهرياً',
+        '٣ مقابلات تدريبية بالذكاء الاصطناعي شهرياً',
         'مطابقة السيرة الذاتية، المهارات، ومتتبع الطلبات',
         'مساعد حقوق العمل',
       ],
     },
-    limits: { interviewsPerMonth: 3, openJobs: 0, customInterviewer: false },
+    limits: { practiceInterviewsPerMonth: 3, ...CANDIDATE_LIMITS },
   },
   {
     id: 'candidate_pro',
@@ -72,18 +83,18 @@ export const PLANS: Plan[] = [
     features: {
       en: [
         'Everything in Free',
-        'Unlimited interviews with Nadia',
+        'Unlimited AI practice interviews',
         'Scored reports with strengths and gaps',
         'Interview prep, cover letters and salary benchmarks',
       ],
       ar: [
         'كل ما في الباقة المجانية',
-        'مقابلات غير محدودة مع نادية',
+        'مقابلات تدريبية غير محدودة',
         'تقارير مع تقييم ونقاط القوة والضعف',
         'التحضير للمقابلات، رسائل التغطية، ومقارنة الرواتب',
       ],
     },
-    limits: { interviewsPerMonth: null, openJobs: 0, customInterviewer: false },
+    limits: { practiceInterviewsPerMonth: null, ...CANDIDATE_LIMITS },
   },
   {
     id: 'company_starter',
@@ -94,43 +105,55 @@ export const PLANS: Plan[] = [
     trialDays: 0,
     features: {
       en: [
-        '3 open jobs on the Muwaazaf job board',
-        'Nadia screens every applicant by video',
-        'Scored interview reports and transcripts',
-        'Applicant pipeline',
+        'Up to 10 job posts per month',
+        '50 AI interviews per month',
+        'Name your interviewer, pick its voice, language and tone',
+        'Scored reports, transcripts and applicant pipeline',
       ],
       ar: [
-        '٣ وظائف مفتوحة على لوحة وظائف موظّف',
-        'نادية تقابل كل متقدم بالفيديو',
-        'تقارير المقابلات مع التقييم والنص الكامل',
-        'مسار المتقدمين',
+        'حتى ١٠ إعلانات وظائف شهرياً',
+        '٥٠ مقابلة بالذكاء الاصطناعي شهرياً',
+        'سمِّ المحاور واختر صوته ولغته وأسلوبه',
+        'تقارير مع تقييم، النص الكامل، ومسار المتقدمين',
       ],
     },
-    limits: { interviewsPerMonth: null, openJobs: 3, customInterviewer: false },
+    limits: {
+      practiceInterviewsPerMonth: 0,
+      jobPostsPerMonth: 10,
+      companyInterviewsPerMonth: 50,
+      brandInterviewer: true,
+      customInterviewer: false,
+    },
   },
   {
     id: 'company_growth',
     audience: 'company',
     name: { en: 'Growth', ar: 'النمو' },
-    tagline: { en: 'Your own AI interviewer, tuned to your hiring bar.', ar: 'محاور ذكي خاص بشركتك وفق معاييرك.' },
+    tagline: { en: 'An interviewer tuned to your hiring bar.', ar: 'محاور مضبوط على معايير التوظيف لديك.' },
     priceMonthly: 149,
     trialDays: TRIAL_DAYS,
     highlighted: true,
     features: {
       en: [
-        '15 open jobs',
-        'Custom interviewer: persona, questions and playbook',
-        'Edit the interview workflow yourself',
+        'Up to 50 job posts per month',
+        '300 AI interviews per month',
+        'Edit the interview workflow: persona, questions, playbook',
         'Everything in Starter',
       ],
       ar: [
-        '١٥ وظيفة مفتوحة',
-        'محاور مخصص: الشخصية، الأسئلة، ودليل المقابلة',
-        'تعديل سير عمل المقابلة بنفسك',
+        'حتى ٥٠ إعلان وظيفة شهرياً',
+        '٣٠٠ مقابلة بالذكاء الاصطناعي شهرياً',
+        'تعديل سير المقابلة: الشخصية، الأسئلة، ودليل التقييم',
         'كل ما في باقة البداية',
       ],
     },
-    limits: { interviewsPerMonth: null, openJobs: 15, customInterviewer: true },
+    limits: {
+      practiceInterviewsPerMonth: 0,
+      jobPostsPerMonth: 50,
+      companyInterviewsPerMonth: 300,
+      brandInterviewer: true,
+      customInterviewer: true,
+    },
   },
   {
     id: 'company_enterprise',
@@ -141,19 +164,25 @@ export const PLANS: Plan[] = [
     trialDays: 0,
     features: {
       en: [
-        'Unlimited open jobs',
-        'Interview workflows built with the Muwaazaf team',
+        'Unlimited job posts',
+        'Unlimited AI interviews',
         'API workflow nodes to your ATS or HR system',
-        'Priority support',
+        'Workflows built with the Muwaazaf team, priority support',
       ],
       ar: [
-        'وظائف مفتوحة غير محدودة',
-        'سير عمل مقابلات يبنيه فريق موظّف معك',
+        'إعلانات وظائف غير محدودة',
+        'مقابلات غير محدودة',
         'ربط سير العمل بأنظمة الموارد البشرية عبر API',
-        'دعم ذو أولوية',
+        'سير عمل يبنيه فريق موظّف معك، ودعم ذو أولوية',
       ],
     },
-    limits: { interviewsPerMonth: null, openJobs: null, customInterviewer: true },
+    limits: {
+      practiceInterviewsPerMonth: 0,
+      jobPostsPerMonth: null,
+      companyInterviewsPerMonth: null,
+      brandInterviewer: true,
+      customInterviewer: true,
+    },
   },
 ]
 
@@ -193,7 +222,13 @@ export type Entitlement = {
   limits: PlanLimits
 }
 
-const NO_ACCESS: PlanLimits = { interviewsPerMonth: 0, openJobs: 0, customInterviewer: false }
+const NO_ACCESS: PlanLimits = {
+  practiceInterviewsPerMonth: 0,
+  jobPostsPerMonth: 0,
+  companyInterviewsPerMonth: 0,
+  brandInterviewer: false,
+  customInterviewer: false,
+}
 
 export function resolveEntitlement(
   audience: Audience,

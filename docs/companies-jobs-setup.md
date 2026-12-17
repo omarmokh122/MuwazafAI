@@ -52,15 +52,30 @@ Run `supabase/migrations/0005_account_types_and_plans.sql` after 0001–0004. It
 
 Plans, prices and limits live in `lib/billing/plans.ts`. There is no payment provider yet: admins activate plans at `/admin/billing`, and users request upgrades from `/billing`.
 
-| Plan | Open jobs | Practice interviews | Own interviewer |
-| --- | --- | --- | --- |
-| Candidate Free | — | 3 / month | — |
-| Candidate Pro ($9) | — | Unlimited | — |
-| Company Starter ($49) | 3 | — | — |
-| Company Growth ($149, 14-day trial) | 15 | — | Yes |
-| Company Enterprise | Unlimited | — | Yes |
+| Plan | Job posts / month | AI interviews / month | Interviewer settings | Workflow editor |
+| --- | --- | --- | --- | --- |
+| Candidate Free | — | 3 practice | — | — |
+| Candidate Pro ($9) | — | Unlimited practice | — | — |
+| Company Starter ($49) | 10 | 50 | Yes | — |
+| Company Growth ($149, 14-day trial) | 50 | 300 | Yes | Yes |
+| Company Enterprise | Unlimited | Unlimited | Yes | Yes |
 
-Interviews for a company's job never count against the candidate's limit. A company whose trial has ended cannot open new jobs; jobs already open stay open.
+### Migration 0006 — usage limits and interviewer settings
+
+Run `supabase/migrations/0006_usage_limits_and_interviewer_settings.sql` after 0005. It is additive and idempotent:
+
+- `jobs.published_at`, set by a trigger the first time a job opens. A job counts as one post per month when first published; closing and reopening it is free.
+- Drops the `jobs owner insert/update/delete` RLS policies. All job writes already go through the server, where plan limits are enforced; without this, an owner could write to `jobs` directly with the anon key and skip them.
+- `interview_usage`: one row per interview started (server-only, RLS on with no client policies).
+- `company_interviewers.settings` (jsonb): voice, language, tone, length, focus areas and opening line.
+
+How interviews are counted:
+
+- A candidate who **applied** to the job uses the company's monthly AI interviews: one per applicant per job per month, and at most 3 attempts per applicant per job.
+- Anyone else interviewing against a job description, and every general practice interview, counts against the candidate's own practice limit.
+- Before 0006 is applied, limits are not enforced and interviews still work.
+
+A company whose trial has ended cannot publish new jobs; jobs already open stay open.
 
 ## 2. Confirm environment variables
 

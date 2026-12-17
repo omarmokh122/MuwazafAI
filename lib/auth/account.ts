@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { getAdminState } from '@/lib/auth/admin'
@@ -49,17 +50,8 @@ export const getAccountState = cache(async (): Promise<AccountState> => {
     return { signedIn: false, demo: false, isAdmin: false, accountType: 'candidate', entitlement: null }
   }
 
-  let accountType: Audience = 'candidate'
   const service = createServiceClient()
-  if (service) {
-    const [{ data: profile }, { data: company }] = await Promise.all([
-      service.from('profiles').select('account_type').eq('id', userId).maybeSingle(),
-      service.from('companies').select('id').eq('owner_id', userId).maybeSingle(),
-    ])
-    if ((profile as { account_type?: string } | null)?.account_type === 'company' || company) {
-      accountType = 'company'
-    }
-  }
+  const accountType = await getAccountTypeForUser(userId)
 
   let entitlement: Entitlement | null = null
   try {
@@ -78,3 +70,29 @@ export const getAccountState = cache(async (): Promise<AccountState> => {
     entitlement,
   }
 })
+
+/** A user's account type: company if the profile says so or the user owns a company. */
+export async function getAccountTypeForUser(userId: string): Promise<Audience> {
+  const service = createServiceClient()
+  if (!service) return 'candidate'
+  const [{ data: profile }, { data: company }] = await Promise.all([
+    service.from('profiles').select('account_type').eq('id', userId).maybeSingle(),
+    service.from('companies').select('id').eq('owner_id', userId).maybeSingle(),
+  ])
+  return (profile as { account_type?: string } | null)?.account_type === 'company' || company
+    ? 'company'
+    : 'candidate'
+}
+
+/** Candidate-only sections send company accounts to their hiring dashboard. */
+export async function requireCandidateArea(): Promise<void> {
+  const account = await getAccountState()
+  if (account.signedIn && !account.isAdmin && account.accountType === 'company') redirect('/company')
+}
+
+/** Company-only sections send candidate accounts (and demo sessions) to their dashboard. */
+export async function requireCompanyArea(): Promise<void> {
+  const account = await getAccountState()
+  if (account.isAdmin) return
+  if (account.demo || (account.signedIn && account.accountType !== 'company')) redirect('/dashboard')
+}
